@@ -267,6 +267,14 @@ verbatim interior of TableSeparator, and the trimmed content of TableCell
 short-description: link/image target, verbatim and undecoded, on Link and
 Image nodes
 
+=attribute tag:nuke24.net,2026-11:s46c15005:Attr:naughty
+short-description: original link/image target displaced by a policy transform
+Carried by Link/Image nodes whose Attr:url a ref-rewriting policy
+(TOGoS_TS1009_Transform_RefRewriting) replaced or removed. The renderer
+that knows it (HTML) exposes the value verbatim as data-naughty-href or
+data-naughty-src depending on node type; other emitters ignore it. A
+node with naughty set and no url has no live target at all.
+
 =attribute tag:nuke24.net,2026-11:s46c15005:Attr:keyword
 short-description: the '#+' keyword as written (NAME, TBLNAME, TITLE,
 TBLFM, ...), on OrgDirective nodes

@@ -15,6 +15,7 @@
 		"psr-0": {
 			"TOGoS_TS1009_Common_": "src/common/php/",
 			"TOGoS_TS1009_Parser_": "src/parser/php/",
+			"TOGoS_TS1009_Transform_": "src/transform/php/",
 			"TOGoS_TS1009_Emitter_": "src/emitter/php/"
 		}
 	},
@@ -22,6 +23,7 @@
 		"psr-0": {
 			"TOGoS_TS1009_Common_": "src/common-test/php/",
 			"TOGoS_TS1009_Parser_": "src/parser-test/php/",
+			"TOGoS_TS1009_Transform_": "src/transform-test/php/",
 			"TOGoS_TS1009_Emitter_": "src/emitter-test/php/"
 		}
 	},

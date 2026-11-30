@@ -1229,3 +1229,29 @@ taint handshake instead of a silent default:
 - Taint is explicitly NOT a sandbox: nothing stops untainted trees
   from containing whatever; it forces the decision to a greppable
   line. Stated in vocab and README so nobody over-reads it.
+
+## 2026-11-30 - Transform module: RefRewriting (policy edits live here) - Master Qwen (Qwen3.8 Flash)
+
+New top-level module src/transform (+transform-test, composer psr-0).
+Distinction from Parser_OrgTransform, per architect: association is
+information (parse pipeline, stays in Parser_); a policy pass EDITS
+values (url -> parked/absent) and deliberately lives where callers
+choose it.
+
+RefRewriting::rewrite( $tree, $policy ) is the general verb: walks
+every Link/Image node (including inside Tainted wrappers, headlines,
+items) and hands the policy {type:'href'|'src', actual, naughty},
+writing back actual->Attr:url (null = key removed) and naughty->
+Attr:naughty. Pure copy, either direction -- the same call blocks,
+restores, or replaces wholesale (proxy-rewrite test pins that). The
+'type' field exists because a callback seeing only the url can't
+distinguish href from src (architect: "Add a 'type'").
+
+Shipped default blockScriptSchemes(): classic executable schemes only
+(javascript, vbscript, livescript, mocha). NOT data: (architect: "I
+don't think there's anything wrong with linking to a data URI" -- and
+browsers refuse top-level data: navigation anyway), NOT blob:/view-
+source (not executable from a static note; kept out to stay minimal).
+Blocked refs get actual=null: no href at all, no invented sentinel
+(architect: "if there's no actual URL, leave off the href entirely").
+Idempotent by construction (already-parked refs pass through).
