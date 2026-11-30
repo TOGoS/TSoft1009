@@ -14,10 +14,9 @@
  *
  * Policy note: the library's format() functions deliberately do NOT
  * take this as an option -- whether output should end with an LF
- * depends on context (file vs pipe, format semantics). Use this
- * wrapper at the call site; util/convert -n demonstrates the pattern.
- * Do not wrap TEF output: there the final LF is the last entry's
- * content, not a line terminator.
+ * depends on context (file vs pipe, format semantics). Wrap at the
+ * call site; util/convert applies it to all text output by default
+ * except TEF, whose final LF is entry content.
  */
 class TOGoS_TS1009_Common_ForcedEndingNewlineBlob implements Nife_Blob
 {

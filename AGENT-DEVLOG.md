@@ -940,3 +940,24 @@ empty / chunk-boundary via top-level ChunkyBlobDouble -- note PHP
 forbids nested class declarations, first draft hit that at lint).
 README "Other helpers" names the wrapper + links it to -n. 21 cases /
 214 sub-cases / 566 assertions; lint 44.
+
+## 2026-11-29 - util/convert: -n deleted; LF termination is unconditional - Master Qwen (Qwen3.8 Flash)
+
+Architect 86'd the flag I'd just added: "having to indicate it is
+surprising" (text files ending in LF is the POSIX norm, not a policy
+choice a converter user should have to know about) and "-n inverts
+echo -n's muscle memory". Fair on both. Now convert ALWAYS wraps
+non-tef output in ForcedEndingNewlineBlob; tef stays exempt (final LF
+there is content). Stale -n correctly errors as unrecognized.
+
+The wrapper/maybe(bool)/of() trio survives in the library unchanged --
+what got deleted was the CLI's choice, not the component's reason to
+exist (format() still takes no options; json/html output is now
+LF-terminated by default in every convert run, and callers wanting the
+raw blob just... call format()).
+
+Verified: json tail "}\n", html "</html>\n", tef 'body' unterminated
+preserved byte-exactly, org->org canonical still byte-identical,
+json->tef circle exact, empty org->'' stays empty (unit), suite green.
+(And yes, I tripped the documented --colorful-output trap mid-check:
+runner silent without it.)

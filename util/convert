@@ -53,8 +53,6 @@ usage: $me [options] [input-file]
                         the extension (use '-i/<format> -' for stdin)
   formats:              org, md|markdown, html, tef, json
                         (json = lossless tree transport)
-  -n, --newline         ensure each output ends with a line feed
-                        (skipped for tef: there the final LF is content)
   -h, --help            this text
 
 Exactly one input is required (flag or bare, never both, never none).
@@ -81,7 +79,6 @@ $args = array_slice( $argv, 1 );
 $inputFormat = null;
 $inputPath = null;
 $outputs = [];
-$forceNewline = false;
 
 $operand = function ( &$i ) use ( $args ) { // the option's file argument
 	$next = $args[$i + 1] ?? null;
@@ -106,8 +103,6 @@ for( $i = 0; $i < count( $args ); $i++ ) {
 			$fmt = canon( $m[1] );
 			if( $fmt === null ) fail( "unknown output format '{$m[1]}'" );
 			$outputs[] = [ $fmt, $operand( $i ) ];
-		} elseif( $a === '-n' || $a === '--newline' ) {
-			$forceNewline = true;
 		} else {
 			fail( "unrecognized option '$a' (see --help)" );
 		}
@@ -186,10 +181,12 @@ foreach( $outputs as $output ) {
 		case 'tef': $blob = TOGoS_TS1009_Emitter_TEFEmitter::format( $tree ); break;
 		case 'json': $blob = TOGoS_TS1009_Common_JSON::format( $tree ); break;
 	}
-	// library format() takes no policy options; the call site wraps (tef
-	// excluded: its final LF is the last entry's content, not a terminator)
+	// library format() takes no policy options; the call site applies
+	// them. Text output always ends in exactly one LF -- no flag to
+	// remember (and no echo -n inversion to trip on). TEF is exempt:
+	// there the final LF is the last entry's content, not a terminator
 	if( $fmt !== 'tef' ) {
-		$blob = TOGoS_TS1009_Common_ForcedEndingNewlineBlob::maybe( $blob, $forceNewline );
+		$blob = TOGoS_TS1009_Common_ForcedEndingNewlineBlob::of( $blob );
 	}
 	$fh = STDOUT;
 	if( $path !== '-' ) {
