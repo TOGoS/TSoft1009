@@ -13,8 +13,8 @@
  */
 class TOGoS_TS1009_Common_JSON
 {
-	/** @return EarthIT_JSON_PrettyPrintedJSONBlob a blob of the document. */
-	public static function blob( array $document ) {
+	/** @return EarthIT_JSON_PrettyPrintedJSONBlob the tree encoded as JSON. */
+	public static function format( array $document ) {
 		return new EarthIT_JSON_PrettyPrintedJSONBlob( $document );
 	}
 

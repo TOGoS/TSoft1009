@@ -85,7 +85,7 @@ class TOGoS_TS1009_Emitter_TEFEmitterTest extends TOGoS_SimplerTest_TestCase
 	public function testJsonTransportLosslessForTefTrees() {
 		$src = "=e x\nk: v\n\nbody\n";
 		$t = TOGoS_TS1009_Parser_TEFParser::parse( $src, 'j.tef' );
-		$back = TOGoS_TS1009_Common_JSON::parse( (string)TOGoS_TS1009_Common_JSON::blob( $t ) );
+		$back = TOGoS_TS1009_Common_JSON::parse( (string)TOGoS_TS1009_Common_JSON::format( $t ) );
 		$this->assertSame( (string)TOGoS_TS1009_Emitter_TEFEmitter::format( $t ), (string)TOGoS_TS1009_Emitter_TEFEmitter::format( $back ) );
 	}
 

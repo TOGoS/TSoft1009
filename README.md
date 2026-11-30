@@ -77,43 +77,47 @@ module or format registry — each thing has exactly one obvious home.
 ## Public API
 
 Everything is static — no objects to construct, no PHP namespaces (flat
-`TOGoS_TS1009_Module_Class` names, PSR-0 autoloaded per module).
-
-- **Parse** — the canonical interface is `Nife_Blob`; plain strings are
-  accepted as a convenience:
-  - `TOGoS_TS1009_Parser_OrgParser::parse( $blobOrString, $ref )`
-  - `TOGoS_TS1009_Parser_MarkdownParser::parse( $blobOrString, $ref )`
-  - `TOGoS_TS1009_Parser_TEFParser::parse( $blobOrString, $ref )` — TEF v0.3.0
-- **Semantic pass** (opt-in, idempotent):
-  `TOGoS_TS1009_Parser_OrgTransform::associate( $tree )` — attaches
-  affiliated `#+` keywords to their elements, wraps file-keyword
-  preambles in Metadata nodes.
-- **Format** — returns a `Nife_Blob`; `(string)` it when you want text:
-  - `TOGoS_TS1009_Emitter_OrgEmitter::format( $tree )`
-  - `TOGoS_TS1009_Emitter_MarkdownEmitter::format( $tree )`
-  - `TOGoS_TS1009_Emitter_HTMLEmitter::format( $tree )`
-  - `TOGoS_TS1009_Emitter_TEFEmitter::format( $tree )`
-- **JSON tree transport:** `TOGoS_TS1009_Common_JSON::blob( $tree )` /
-  `::parse( $jsonStringOrBlob )`
-- **Diagnostics:** `TOGoS_TS1009_Common_Diagnostics::collect( $tree )` /
-  `::summarize( $warnings )`
-- **Constants:** `TOGoS_TS1009_Common_NodeTypes` (classRefs, flavors,
-  `isInline()`); `TOGoS_TS1009_Common_SourceLocation`.
-
-A tree is a plain array node: `classRef`, per-type properties,
-`children`. Every node carries its `sourceLocation`.
+`TOGoS_TS1009_Module_Class` names, PSR-0 autoloaded per module). Every
+value's provenance is explicit:
 
 ```php
-$tree = TOGoS_TS1009_Parser_OrgParser::parse( $orgText, $ref );
-// e.g. Items carry 'marker' and optionally 'checkbox'
+// parse — canonical input is Nife_Blob; plain strings accepted as
+// convenience. Returns the model tree: a plain array node (classRef,
+// per-type properties, children), every node carrying its sourceLocation
+$tree = TOGoS_TS1009_Parser_OrgParser::parse( $blobOrString, $ref );
+$tree = TOGoS_TS1009_Parser_MarkdownParser::parse( $blobOrString, $ref );
+$tree = TOGoS_TS1009_Parser_TEFParser::parse( $blobOrString, $ref );   // TEF v0.3.0
+
+// semantic pass — opt-in, idempotent; org trees (no-op on the others):
+// attaches affiliated '#+' keywords to their elements, wraps file-keyword
+// preambles in Metadata nodes
+$tree = TOGoS_TS1009_Parser_OrgTransform::associate( $tree );
+
+// format — returns a Nife_Blob; cast when you want text
+$htmlBlob = TOGoS_TS1009_Emitter_HTMLEmitter::format( $tree );
+$html     = (string) $htmlBlob;
+
+// JSON tree transport — the same format/parse verb pair as the emitters
+$encoded  = TOGoS_TS1009_Common_JSON::format( $tree );                 // Nife_Blob
+$restored = TOGoS_TS1009_Common_JSON::parse( $encoded );              // tree; blob or string accepted
+
+// diagnostics — collect Warning nodes from anywhere in the tree, then summarize
+$warnings = TOGoS_TS1009_Common_Diagnostics::collect( $tree );        // array of nodes
+$report   = TOGoS_TS1009_Common_Diagnostics::summarize( $warnings );  // string, "L5C2...L5C9: msg"
 ```
+
+Other helpers: `TOGoS_TS1009_Common_NodeTypes` (classRefs, flavors,
+`isInline()`); `TOGoS_TS1009_Common_SourceLocation` (`toString` /
+`fromString`, the TOGETLTSV location grammar).
 
 **Composition** is the caller's one-liner, not a wrapper the library
 hides — the model tree is the hub and JSON is its lossless transport
 (`org → json → md == org → md`):
 
 ```php
-$md = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format(
+$orgText = file_get_contents( 'notes.org' );
+$ref     = 'notes.org';
+$md      = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format(
 	TOGoS_TS1009_Parser_OrgParser::parse( $orgText, $ref ) );
 
 $html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format(
@@ -126,6 +130,8 @@ TEF files split into entries structurally; entry bodies feed the org
 parser:
 
 ```php
+$path    = 'notes.tef';
+$tefBlob = new Nife_FileBlob( $path );
 foreach( TOGoS_TS1009_Parser_TEFParser::parse( $tefBlob, $path )['children'] as $entry ) {
 	// $entry: scope 'fileHeader'|'item' (items also carry type/id); children:
 	// TEFHeader/TEFDirective/Comment in order, then a trailing TEFContent

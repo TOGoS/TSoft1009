@@ -835,3 +835,23 @@ Md->Markdown, XParser/XEmitter): compound class names capitalize each
 word, so TOGoS_TS1009_Common_NodeTypes (file moved; all refs sed'd;
 vocab had none). Devlog mentions above keep the old spelling per the
 append-only-prose convention.
+
+## 2026-11-29 - JSON::blob -> format; assignment-driven API examples - Master Qwen (Qwen3.8 Flash)
+
+Architect caught the verb asymmetry: if emitters parse/format, the JSON
+transport must too -- Common_JSON::blob() -> format() (parse unchanged;
+callers sed'd; JSONTest/TEFEmitterTest/FidelityTest updated). Now the
+full surface is one consistent grammar: parse( blob|string, ref ) ->
+tree, format( tree ) -> Nife_Blob, for every format INCLUDING json.
+
+README Public API became a single annotated code block with visible
+provenance (architect: "it's not clear what $warnings is"): every example
+assigns its inputs first -- $tree flows parse->associate->format, $encoded
+= JSON::format($tree) then $restored = JSON::parse($encoded), $warnings =
+collect($tree) before summarize($warnings). Composition and TEF blocks
+made self-contained too ($orgText/$ref/$path/$tefBlob seeded). Verified
+by EXECUTION: all five php blocks extracted from README and run against
+seeded notes.org/notes.tef in /tmp (5/5 OK) -- the snippet-runner harness
+in /tmp/opencode/readme_run is now the standing check for README edits.
+
+Suite 20/208/554; lint 41.

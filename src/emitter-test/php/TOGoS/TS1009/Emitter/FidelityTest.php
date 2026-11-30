@@ -85,7 +85,7 @@ class TOGoS_TS1009_Emitter_FidelityTest extends TOGoS_SimplerTest_TestCase
 		// process boundary mid-conversion without changing meaning
 		$src = "* Head\n\ntext *b* [[u][d]]\n\n#+begin_example\nraw\n#+end_example\n";
 		$tree = TOGoS_TS1009_Parser_OrgParser::parse( $src, 't.org' );
-		$json = (string)TOGoS_TS1009_Common_JSON::blob( $tree );
+		$json = (string)TOGoS_TS1009_Common_JSON::format( $tree );
 		$back = TOGoS_TS1009_Common_JSON::parse( $json );
 		$this->assertSame( (string)TOGoS_TS1009_Emitter_OrgEmitter::format( $tree ),
 			(string)TOGoS_TS1009_Emitter_OrgEmitter::format( $back ), 'org->json->org == org->org' );
