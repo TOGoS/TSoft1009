@@ -114,22 +114,31 @@ class TOGoS_TS1009_Emitter_MarkdownEmitterTest extends TOGoS_SimplerTest_TestCas
 		$this->assertSame( "first\\\nsecond\n", (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( $doc ) );
 	}
 
-	public function testAssociatedTreeEmitsByteIdentically() {
-		// Affiliated lines + Metadata wrapper re-emit through the md emitter
-		// in their org spelling (canonical directive preservation).
+	public function testAssociatedTreesRenderAsProseBlocks() {
+		// Markdown has no affiliation syntax: attached directives become
+		// their own prose blocks (keyword verbatim, no '#+'), which is also
+		// what keeps the output emission-stable through markdown reparse.
 		$src = "#+TITLE: Doc\n\n#+NAME: t1\n| a |\n| 1 |\n#+TBLFM: x\n";
 		$assoc = TOGoS_TS1009_Parser_OrgTransform::associate(
-			TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $src ), 'a.org' ) );
-		$this->assertSame( $src, (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( $assoc ) );
+			TOGoS_TS1009_Parser_OrgParser::parse( $src, 'a.org' ) );
+		$md = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( $assoc );
+		$this->assertSame( "TITLE: Doc\n\nNAME: t1\n\n| a |\n| 1 |\n\nTBLFM: x\n", $md );
+		$again = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format(
+			TOGoS_TS1009_Parser_MarkdownParser::parse( $md, 'a.md' ) );
+		$this->assertSame( $md, $again, 'prose form is markdown-stable' );
 	}
 
-	public function testDrawerSurvivesMdEmission() {
+	public function testDrawerBecomesProseLine() {
 		$doc = TOGoS_TS1009_Parser_OrgParser::parse(
 			"* H\n:PROPERTIES:\n:CUSTOM_ID: abc\n:STATUS: go\n:END:\n\nbody\n", 'd.org' );
-		$md = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( $doc ); // heading converts to '# H'; drawer lines do not
+		$md = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( $doc );
 		$this->assertTrue(
-			strpos( $md, ":PROPERTIES:\n:CUSTOM_ID: abc\n:STATUS: go\n:END:" ) !== false,
-			'drawer survives the md emitter intact: '.str_replace( "\n", '\\n', $md ) );
+			strpos( $md, "Properties: CUSTOM_ID: abc; STATUS: go" ) !== false,
+			'drawer folds into prose: '.str_replace( "\n", '\\n', $md ) );
+		$this->assertTrue( strpos( $md, ':PROPERTIES:' ) === false, 'no org sigils leak' );
+		$again = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format(
+			TOGoS_TS1009_Parser_MarkdownParser::parse( $md, 'd.md' ) );
+		$this->assertSame( $md, $again, 'and the prose is md-stable' );
 	}
 
 	// --- org-specific structures in markdown (cross-format policy) ---

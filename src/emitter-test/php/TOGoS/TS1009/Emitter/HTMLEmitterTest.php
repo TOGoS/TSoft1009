@@ -33,24 +33,27 @@ class TOGoS_TS1009_Emitter_HTMLEmitterTest extends TOGoS_SimplerTest_TestCase
 		$this->assertTrue( strpos( $html, 'bad line' ) !== false, 'message shown' );
 	}
 
-	public function testDrawerRendersAsPropertyComments() {
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
-			":PROPERTIES:\n:CUSTOM_ID: abc\n:STATUS:\n:END:\n" ), 'd.org' );
+	public function testDrawerRendersAsDefinitionList() {
+		$doc = TOGoS_TS1009_Parser_OrgParser::parse(
+			":PROPERTIES:\n:CUSTOM_ID: abc\n:STATUS:\n:END:\n", 'd.org' );
 		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( $doc );
 		$this->assertTrue( strpos( $html,
-			'<header class="metadata" data-flavor="propertiesDrawer"><!-- :CUSTOM_ID: abc -->' ) !== false,
-			'drawer opens the metadata header: '.str_replace( "\n", '\\n', $html ) );
-		$this->assertTrue( strpos( $html, '<!-- :STATUS: -->' ) !== false, 'valueless key kept' );
+			'<dl class="org-metadata" data-flavor="propertiesDrawer"><dt>CUSTOM_ID</dt><dd>abc</dd>'.
+			'<dt>STATUS</dt><dd></dd></dl>' ) !== false,
+			'drawer becomes a visible definition list: '.str_replace( "\n", '\\n', $html ) );
 	}
 
-	public function testAssociatedDirectivesRenderAsGluedComments() {
+	public function testAssociatedDirectivesRenderAsProse() {
 		$assoc = TOGoS_TS1009_Parser_OrgTransform::associate( TOGoS_TS1009_Parser_OrgParser::parse(
-			new Nife_StringBlob( "#+TITLE: Doc\n\n#+NAME: t1\n| a |\n#+TBLFM: x\n" ), 'h.org' ) );
+			"#+TITLE: Doc\n\n#+NAME: t1\n| a |\n#+TBLFM: x\n", 'h.org' ) );
 		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( $assoc );
-		$this->assertTrue( strpos( $html, '<header class="metadata" data-flavor="orgHeader"><!-- #+TITLE: Doc -->' ) !== false,
-			'wrapper becomes metadata header: '.str_replace( "\n", '\\n', $html ) );
-		$this->assertTrue( strpos( $html, "<!-- #+NAME: t1 -->\n<table" ) !== false, 'before-run glues' );
-		$this->assertTrue( strpos( $html, "</table>\n<!-- #+TBLFM: x -->" ) !== false, 'after-run glues' );
+		$this->assertTrue( strpos( $html,
+			'<dl class="org-metadata" data-flavor="orgHeader"><dt>TITLE</dt><dd>Doc</dd></dl>' ) !== false,
+			'wrapper becomes a definition list: '.str_replace( "\n", '\\n', $html ) );
+		$this->assertTrue( strpos( $html, '<p class="org-directive">NAME: t1</p>' ) !== false, 'before-run visible' );
+		$this->assertTrue( strpos( $html, '<p class="org-directive">TBLFM: x</p>' ) !== false, 'after-run visible' );
+		$this->assertTrue( strpos( $html, 'NAME: t1</p>' . "\n" . '<table' ) !== false, 'before-run adjacent' );
+		$this->assertTrue( strpos( $html, '</table>' . "\n" . '<p class="org-directive">TBLFM' ) !== false, 'after-run adjacent' );
 	}
 
 	public function testGoldenFromParsedOrg() {
@@ -145,22 +148,24 @@ class TOGoS_TS1009_Emitter_HTMLEmitterTest extends TOGoS_SimplerTest_TestCase
 	}
 
 	public function testOrgExtrasRenderAsCommentsAndPre() {
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
-			"# hi\n#+NAME: t1\n\n#+begin_example\n<raw>\n#+end_example\n" ), 'e.org' );
+		$doc = TOGoS_TS1009_Parser_OrgParser::parse(
+			"# hi\n#+NAME: t1\n\n#+begin_example\n<raw>\n#+end_example\n", 'e.org' );
 		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( $doc );
 		$this->assertTrue( strpos( $html, '<!-- hi -->' ) !== false, 'comment' );
-		$this->assertTrue( strpos( $html, '<!-- #+NAME: t1 -->' ) !== false, 'directive as comment' );
+		$this->assertTrue( strpos( $html, '<p class="org-directive">NAME: t1</p>' ) !== false, 'directive as prose' );
 		$this->assertTrue( strpos( $html, "<div data-classref=\"tag:nuke24.net,2026-11:s46c15005:NodeType:OrgLiteral\"><!-- #+begin_example -->\n<pre>&lt;raw&gt;</pre><!-- #+end_example --></div>" ) !== false,
 			'literal block as annotated pre' );
 	}
 
-	public function testDirectiveValueCannotEscapeItsComment() {
-		// Pickle round-4 H1: '#+NAME: a-->b' must not close its own comment.
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( "#+NAME: a-->b\n" ), 'd.org' );
+	public function testDirectiveValueIsEscapedInProse() {
+		// Pickle round-4 H1 lineage: a value containing '-->' must not be
+		// able to fabricate markup -- escaping covers it now that values
+		// render as element text instead of comment bodies.
+		$doc = TOGoS_TS1009_Parser_OrgParser::parse( "#+NAME: a-->b\n", 'd.org' );
 		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( $doc );
-		$this->assertTrue( strpos( $html, 'a-->b' ) === false, 'no raw escape string' );
-		$this->assertTrue( strpos( $html, '<!-- #+NAME: a- ->b -->' ) !== false, 'sanitized body' );
-		$this->assertSame( substr_count( $html, '<!--' ), substr_count( $html, '-->' ), 'balanced comments' );
+		$this->assertTrue( strpos( $html, '<p class="org-directive">NAME: a--&gt;b</p>' ) !== false,
+			'escaped: '.str_replace( "\n", '\\n', $html ) );
+		$this->assertTrue( strpos( $html, '-->' ) === false, 'no markup forged' );
 	}
 
 	public function testTableWithoutSeparatorIsSingleTbody() {

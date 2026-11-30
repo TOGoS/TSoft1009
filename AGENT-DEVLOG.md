@@ -1066,3 +1066,41 @@ transport pins (fences round-trip through CodeBlock cleanly). Test
 repair en route: an earlier sed had left an orphaned drawer-test
 body below my inserted block (lint caught; PHP forbids stray class
 members). 21 cases / 219 sub-cases / 573 assertions; lint 44.
+
+## 2026-11-29 - Directives/drawers as prose in md; visible p/dl in html - Master Qwen (Qwen3.8 Flash)
+
+Architect: table names and property drawers should translate to PROSE
+(noticeably: HTML was hiding them in comments -- "the text is lost
+entirely", violating our own degrade-to-VISIBLE rule). Adopted:
+
+- MarkdownEmitter: affiliated/standalone directives -> "KEY: value"
+  paragraph blocks (keyword verbatim, sigil gone; TBLNAME-vs-NAME still
+  distinct as TEXT even though markdown can't express affiliation);
+  drawers -> one folded paragraph "Properties: k: v; k2: v2"; preamble
+  Metadata -> one prose block per keyword.
+- HTMLEmitter: directives -> <p class="org-directive"> (escaped element
+  text -- the pickle-r4-H1 comment-sanitization concern dissolves, re-
+  pinned as escape proof); Metadata (both flavors) ->
+  <dl class="org-metadata" data-flavor=..><dt>k</dt><dd>v</dd></dl>.
+  Literal open/close STAY comments (structural annotation of the <pre>,
+  not document text).
+- OrgEmitter unchanged: glued verbatim is org's own syntax and its byte
+  guarantee. The md/html seams are per-format policy methods
+  (directiveProse/metadataProse/directiveProse-p) -- the "flavors are
+  classes" pattern from orgLiteralAsMd, now also documented in the vocab
+  Affiliation note.
+
+Latent bug found while designing this (probe before policy, as usual):
+the md emitter was SHARING org's verbatim+glue rendering, and glued
+"#+NAME: t1\n| a |" does NOT survive md reparse (paragraph/table split
+re-glues differently) -- so converted-tree md output violated the
+emission-stability invariant. The prose conversion fixes it by
+construction; both repro cases (affiliated table, multi-keyword
+preamble) now verified STABLE, pinned by testAssociatedTreesRenderAsProseBlocks /
+testDrawerBecomesProseLine (each asserts the md->md stability too).
+
+Tests rewritten for visible rendering: drawer dl, p.org-directive
+adjacency, comment-escape H1 lineage re-pinned as escape proof
+(testDirectiveValueIsEscapedInProse), CLI kitchen-sink spot-checked.
+README cross-format paragraph updated; vocab Affiliation + TEFContent-
+style per-format nuance. 21/219/576; lint 44.

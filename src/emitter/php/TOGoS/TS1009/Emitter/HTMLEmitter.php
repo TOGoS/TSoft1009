@@ -88,22 +88,23 @@ class TOGoS_TS1009_Emitter_HTMLEmitter
 				. self::escape( TOGoS_TS1009_Common_SourceLocation::toString( $node['sourceLocation'] ?? [] ) )
 				. '">' . self::escape( $node['message'] ?? 'warning' ) . '</div>';
 		}
-		// Affiliated directives render as comments glued around the body,
-		// mirroring the standalone-directive encoding (id/caption promotion
-		// is a later nicety; nothing is lost meanwhile).
+		// Cross-format policy: affiliated directives and metadata render as
+		// VISIBLE prose (p/dl), never comments -- hiding document facts in
+		// comments loses them to readers (id/caption promotion is a later
+		// nicety; nothing is lost meanwhile).
 		$parts = [];
-		foreach( $node['affiliated'] ?? [] as $d ) $parts[] = self::directiveComment( $d );
+		foreach( $node['affiliated'] ?? [] as $d ) $parts[] = self::directiveProse( $d );
 		$body = self::blockBody( $node );
 		if( $body !== null && $body !== '' ) $parts[] = $body;
-		foreach( $node['affiliatedAfter'] ?? [] as $d ) $parts[] = self::directiveComment( $d );
+		foreach( $node['affiliatedAfter'] ?? [] as $d ) $parts[] = self::directiveProse( $d );
 		return $parts === [] ? null : implode( "\n", $parts );
 	}
 
-	private static function directiveComment( array $node ) {
-		// H1: the value MUST be comment-sanitized like every other
-		// interpolated string, or '#+NAME: a-->b' escapes its comment.
-		return self::comment( '#+' . $node['keyword']
-			. ( isset( $node['value'] ) ? ': ' . $node['value'] : '' ) );
+	/** '#+KEY: value' -> visible <p> prose (keyword verbatim). */
+	private static function directiveProse( array $node ) {
+		$value = $node['value'] ?? '';
+		return '<p class="org-directive">' . self::escape( $node['keyword'] )
+			. ( $value !== '' ? ': ' . self::escape( $value ) : '' ) . '</p>';
 	}
 
 	private static function blockBody( array $node ) {
@@ -146,22 +147,26 @@ class TOGoS_TS1009_Emitter_HTMLEmitter
 			case TOGoS_TS1009_Common_NodeTypes::HORIZONTAL_RULE:
 				return '<hr>';
 			case TOGoS_TS1009_Common_NodeTypes::ORG_DIRECTIVE:
-				return self::directiveComment( $node );
+				return self::directiveProse( $node );
 			case TOGoS_TS1009_Common_NodeTypes::METADATA:
-				$cs = [];
+				$items = '';
 				foreach( $node['children'] ?? [] as $d ) {
-					if( ( $d['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::PROPERTY ) {
-						$cs[] = self::comment( TOGoS_TS1009_Emitter_OrgEmitter::drawerEntryLine( $d ) );
+					$cr = $d['classRef'] ?? '';
+					if( $cr === TOGoS_TS1009_Common_NodeTypes::PROPERTY ) {
+						$k = $d['key'] ?? ''; $v = $d['value'] ?? '';
+					} elseif( $cr === TOGoS_TS1009_Common_NodeTypes::ORG_DIRECTIVE ) {
+						$k = $d['keyword'] ?? ''; $v = $d['value'] ?? '';
 					} else {
-						$cs[] = self::directiveComment( $d );
+						continue;
 					}
+					$items .= '<dt>' . self::escape( $k ) . '</dt><dd>' . self::escape( $v ) . '</dd>';
 				}
-				if( $cs === [] ) return null;
-				$attrs = ' class="metadata"';
+				if( $items === '' ) return null;
+				$attrs = ' class="org-metadata"';
 				if( isset( $node['flavor'] ) ) {
 					$attrs .= ' data-flavor="' . self::escape( $node['flavor'] ) . '"';
 				}
-				return '<header' . $attrs . '>' . implode( "\n", $cs ) . '</header>';
+				return '<dl' . $attrs . '>' . $items . '</dl>';
 			case TOGoS_TS1009_Common_NodeTypes::ORG_LITERAL:
 				$open = $node['open'] ?? '';
 				$close = $node['close'] ?? '';

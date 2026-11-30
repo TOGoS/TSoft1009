@@ -29,24 +29,44 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 	private static function block( array $node, $depth ) {
 		// Warnings are tree annotations, not content (see Emitter_OrgEmitter).
 		if( ( $node['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::WARNING ) return null;
-		// Affiliated directives glue to the body without a blank line
-		// (see Emitter_OrgEmitter::block).
+		// Cross-format policy (the md seam; org glues verbatim because
+		// adjacency IS org's affiliation syntax): markdown has no
+		// affiliated/directive syntax, so those lines become their own
+		// prose blocks ("NAME: t1"). Gluing them verbatim would reparse
+		// as fold/merge and break emission stability.
 		$body = self::blockBody( $node, $depth );
-		$lines = [];
-		foreach( $node['affiliated'] ?? [] as $d ) $lines[] = self::directiveLine( $d );
-		if( $body !== null && $body !== '' ) $lines[] = $body;
-		foreach( $node['affiliatedAfter'] ?? [] as $d ) $lines[] = self::directiveLine( $d );
-		return $lines === [] ? null : implode( "\n", $lines );
+		$blocks = [];
+		foreach( $node['affiliated'] ?? [] as $d ) $blocks[] = self::directiveProse( $d );
+		if( $body !== null && $body !== '' ) $blocks[] = $body;
+		foreach( $node['affiliatedAfter'] ?? [] as $d ) $blocks[] = self::directiveProse( $d );
+		return $blocks === [] ? null : implode( "\n\n", $blocks );
 	}
 
-	private static function directiveLine( array $node ) {
-		// L5 (pickle round 6): one renderer, shared within the emitter
-		// module — org-flavored directive lines are identical in md output.
-		return TOGoS_TS1009_Emitter_OrgEmitter::directiveLine( $node );
+	/** '#+KEY: value' -> plain text "KEY: value" (no sigil; keyword
+	 *  verbatim so TBLNAME-vs-NAME spelling survives as data). */
+	private static function directiveProse( array $node ) {
+		return ( $node['keyword'] ?? '' ).( ( $node['value'] ?? '' ) !== '' ? ': '.$node['value'] : '' );
 	}
 
-	private static function metadataLines( array $node ) {
-		return TOGoS_TS1009_Emitter_OrgEmitter::metadataLines( $node );
+	/** Metadata -> prose: drawer entries fold into one "Properties:
+	 *  k: v; k: v" paragraph; preamble keywords each get their own
+	 *  (blank-separated) line. */
+	private static function metadataProse( array $node ) {
+		$entries = [];
+		foreach( $node['children'] ?? [] as $c ) {
+			$cr = $c['classRef'] ?? '';
+			if( $cr === TOGoS_TS1009_Common_NodeTypes::ORG_DIRECTIVE ) {
+				$entries[] = self::directiveProse( $c );
+			} elseif( $cr === TOGoS_TS1009_Common_NodeTypes::PROPERTY ) {
+				$v = $c['value'] ?? '';
+				$entries[] = $v === '' ? ( $c['key'] ?? '' ) : ( $c['key'] ?? '' ).': '.$v;
+			}
+		}
+		if( $entries === [] ) return null;
+		if( ( $node['flavor'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::FLAVOR_PROPERTIES_DRAWER ) {
+			return 'Properties: '.implode( '; ', $entries );
+		}
+		return implode( "\n\n", $entries );
 	}
 
 	private static function blockBody( array $node, $depth ) {
@@ -104,9 +124,9 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 			case TOGoS_TS1009_Common_NodeTypes::COMMENT:
 				return '<!--'.trim( $node['text'] ).'-->';
 			case TOGoS_TS1009_Common_NodeTypes::ORG_DIRECTIVE:
-				return '#+'.$node['keyword'].( isset( $node['value'] ) ? ': '.$node['value'] : '' );
+				return self::directiveProse( $node );
 			case TOGoS_TS1009_Common_NodeTypes::METADATA:
-				return self::metadataLines( $node );
+				return self::metadataProse( $node );
 			case TOGoS_TS1009_Common_NodeTypes::ORG_LITERAL:
 				return self::orgLiteralAsMd( $node );
 			default:

@@ -12,10 +12,12 @@ also carry `sourceLocation` (see TOGoS_TS1009_Common_SourceLocation) and
 "namespace␠localName" with "-" standing for "no namespace").
 After the org transform pass, block nodes may additionally carry
 Attr:affiliated / Attr:affiliatedAfter: lists of verbatim OrgDirective
-nodes that source-positionally belonged to them (before/after lines);
-emitters must re-emit those lines glued to the block, making
-parse+associate+emit a byte-fixpoint and association information, not
-invention.
+nodes that source-positionally belonged to them (before/after lines).
+The org emitter re-emits those lines glued to the block (adjacency IS
+org's affiliation syntax, keeping parse+associate+emit a byte-fixpoint);
+markdown and HTML translate them to prose blocks instead (they have no
+affiliation syntax, and glued verbatim lines would not survive an md
+reparse). Association is information, not invention, either way.
 
 =namespace tag:nuke24.net,2026-11:s46c15005:
 short-description: this project's term space
