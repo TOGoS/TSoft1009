@@ -1307,7 +1307,9 @@ would have broken org byte-fidelity over a perfectly valid source.
 over-encoded.)
 
 M3: live url always wins the park slot (a pre-set naughty no longer
-disables blocking -- JSON can forge both keys; idempotence survives
+disables blocking -- a tree arriving from any policy pass may already
+carry both keys, and JSON faithfully transports whatever tree it was
+given; idempotence survives
 because blocked nodes have no url). M4: associate() on a malformed
 multi-child wrapper now merges via Taint::unwrapOne (the single unwrap
 rule; untaint loops it) instead of dropping siblings; non-array
@@ -1324,3 +1326,27 @@ diagnostic counting live script-scheme urls in html output. The demo
 surface should not train users on live-JS output.
 
 23/253/699; lint 49; TEF 17/17, big-org fixpoint, big-md stability Y.
+
+## 2026-11-30 - convert forces the url-policy choice; 'forge' terminology fix - Master Qwen (Qwen3.8 Flash)
+
+Architect: rather than --block-script-schemes as an OPT-in with an
+advisory note (yesterday's compromise), convert must demand a choice:
+exactly one of --allow-naughty-urls or --deactivate-naughty-urls
+whenever html is among the outputs; no default -- the same forcing as
+untaint() applies to library callers. Both flags given is a usage
+error. Non-html outputs keep no mandate (urls aren't executable in md
+text; json is transport), though --deactivate works there too (it
+parks refs into the transported tree). The advisory stderr count dies
+with this: the error IS the diagnostic. My "grow from real demand"
+reasoning for keeping a silent default was overruled in favor of the
+demo surface never training users on live-JS output -- right call; the
+demand was always hypothetical, the footgun is not.
+
+Also terminology, architect: "JSON can forge" was sloppy. JSON is a
+faithful structural dump; nothing forges anything. The M3 case is
+simply that a tree arriving from ANY policy pass (or hand-built) may
+carry both url and naughty; blocking the live url regardless of the
+parked value is what makes the transform's behavior a function of the
+url, not of who wrote the key. Amended the r9 entry's wording (local,
+unpushed). 'forged' stays only where it means "parser must not conjure
+links/markup from invalid syntax" -- those test strings are accurate.

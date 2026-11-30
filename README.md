@@ -267,13 +267,17 @@ Pre-1.0: minor releases may rename classes or vocabulary terms;
 `util/convert` is a demo CLI over the same surface — outside the library
 on purpose, so the API keeps one obvious way per thing:
 
-    util/convert notes.org -o/html out.html -o/md -
+    util/convert notes.org -o/html out.html -o/md - --deactivate-naughty-urls
     util/convert --help
 
-It untaints implicitly (it is a dev tool) but applies no policy by
-default; `--block-script-schemes` opts into the shipped ref-rewriting
-policy, and a stderr note points out live script-scheme urls when html
-output would otherwise carry them.
+It untaints implicitly (it is a dev tool), but html output has NO
+default url policy: exactly one of `--allow-naughty-urls` (targets
+stay as the tree holds them) or `--deactivate-naughty-urls` (run
+`blockScriptSchemes()`: executable-scheme targets are removed and
+parked to `data-naughty-*`) is required; omitting both, or giving
+both, is a usage error. That forcing mirrors the library's own
+`taint`/`untaint` handshake — the demo must not silently train users
+on live-JS output.
 
 `AGENT-DEVLOG.md` carries the running agent notes: decisions, traps,
 and review history.

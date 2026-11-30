@@ -14,7 +14,9 @@
  * keeps exactly one obvious way to do each thing, while the shell still
  * gets a toy built from those same primitives (parse + format; the org
  * semantic pass Parser_OrgTransform::associate is NOT baked in -- this
- * is a faithful converter, not an opinionated one).
+ * is a faithful converter, not an opinionated one; the ONE opinion it
+ * forces is that html output must state a url policy,
+ * --allow/--deactivate-naughty-urls, with no default).
  *
  * Exit status: 2 usage errors, 1 I/O errors, 0 otherwise -- parse
  * warnings go to stderr but do NOT affect the status (policy is the
@@ -53,10 +55,16 @@ usage: $me [options] [input-file]
                         the extension (use '-i/<format> -' for stdin)
   formats:              org, md|markdown, html, tef, json
                         (json = lossless tree transport)
-  --block-script-schemes
+  --allow-naughty-urls  keep executable-scheme url targets (javascript:,
+                        vbscript:, ...) exactly as the tree holds them
+  --deactivate-naughty-urls
                         run Transform_RefRewriting::blockScriptSchemes()
-                        before output (moves javascript:/etc. url targets
-                        to data-naughty-* in html output)
+                        first: live executable-scheme urls are removed
+                        from the tree and parked in Attr:naughty
+                        (data-naughty-* in html output)
+                        exactly one of the two is REQUIRED whenever
+                        html is among the outputs; there is no default
+                        url policy (same forcing as Taint::untaint)
   -h, --help            this text
 
 Exactly one input is required (flag or bare, never both, never none).
@@ -83,7 +91,7 @@ $args = array_slice( $argv, 1 );
 $inputFormat = null;
 $inputPath = null;
 $outputs = [];
-$blockSchemes = false;
+$urlPolicy = null; // 'allow' | 'deactivate' | null (only legal without html output)
 
 $operand = function ( &$i ) use ( $args ) { // the option's file argument
 	$next = $args[$i + 1] ?? null;
@@ -97,7 +105,13 @@ $operand = function ( &$i ) use ( $args ) { // the option's file argument
 for( $i = 0; $i < count( $args ); $i++ ) {
 	$a = $args[$i];
 	if( $a === '-h' || $a === '--help' ) usage();
-	elseif( $a === '--block-script-schemes' ) $blockSchemes = true;
+	elseif( $a === '--allow-naughty-urls' ) {
+		if( $urlPolicy !== null ) fail( 'only one of --allow-naughty-urls/--deactivate-naughty-urls may be given' );
+		$urlPolicy = 'allow';
+	} elseif( $a === '--deactivate-naughty-urls' ) {
+		if( $urlPolicy !== null ) fail( 'only one of --allow-naughty-urls/--deactivate-naughty-urls may be given' );
+		$urlPolicy = 'deactivate';
+	}
 	elseif( $a !== '-' && strlen( $a ) > 1 && $a[0] === '-' ) {
 		if( preg_match( '/^-i\/(.+)$/', $a, $m ) ) {
 			$fmt = canon( $m[1] );
@@ -168,27 +182,19 @@ switch( $inputFormat ) {
 		fail( "no $inputFormat parser yet (html is output-only)" );
 }
 
-// convert is a developer tool: it untaints implicitly. Library users
-// decide their own safety policy (see TOGoS_TS1009_Transform_RefRewriting)
-// and declare the tree safe with TOGoS_TS1009_Common_Taint::untaint().
-if( $blockSchemes ) $tree = TOGoS_TS1009_Transform_RefRewriting::blockScriptSchemes( $tree );
-$tree = TOGoS_TS1009_Common_Taint::untaint( $tree );
-
-// diagnostics, not policy: warn (never rewrite) when html output will
-// carry urls a browser can execute
+// convert untaints implicitly (it is a dev tool), but the url-policy
+// CHOICE is forced, mirroring the library's taint handshake: html
+// output requires exactly one of --allow/--deactivate-naughty-urls --
+// browsers execute javascript: hrefs, so "no default" is the point.
 $hasHtml = false;
 foreach( $outputs as $o ) if( $o[0] === 'html' ) $hasHtml = true;
-if( $hasHtml && !$blockSchemes ) {
-	$live = 0;
-	$scan = function ( array $node ) use ( &$scan, &$live ) {
-		$cr = $node['classRef'] ?? '';
-		if( ( $cr === TOGoS_TS1009_Common_NodeTypes::LINK || $cr === TOGoS_TS1009_Common_NodeTypes::IMAGE )
-			&& isset( $node['url'] ) && TOGoS_TS1009_Transform_RefRewriting::isScriptSchemeUrl( $node['url'] ) ) $live++;
-		foreach( TOGoS_TS1009_Common_NodeWalk::childNodes( $node ) as $child ) $scan( $child );
-	};
-	$scan( $tree );
-	if( $live > 0 ) fwrite( STDERR, "convert: $live script-scheme url(s) will stay live in html output; use --block-script-schemes\n" );
+if( $hasHtml && $urlPolicy === null ) {
+	fail( 'html output requires --allow-naughty-urls or --deactivate-naughty-urls (no default url policy; see --help)', 2 );
 }
+if( $urlPolicy === 'deactivate' ) {
+	$tree = TOGoS_TS1009_Transform_RefRewriting::blockScriptSchemes( $tree );
+}
+$tree = TOGoS_TS1009_Common_Taint::untaint( $tree );
 
 // --- diagnostics (stderr only) ---
 
