@@ -11,7 +11,7 @@ class TOGoS_TS1009_Parser_OrgBlocksTest extends TOGoS_SimplerTest_TestCase
 	private const T = 'tag:nuke24.net,2026-11:s46c15005:NodeType:';
 
 	private function parse( $org ) {
-		return TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $org ), 'b.org' );
+		return TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $org ), 'b.org' ) );
 	}
 
 	private function refs( $nodes ) {

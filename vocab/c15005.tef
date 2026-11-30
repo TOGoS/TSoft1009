@@ -22,6 +22,18 @@ reparse). Association is information, not invention, either way.
 =namespace tag:nuke24.net,2026-11:s46c15005:
 short-description: this project's term space
 
+=node-type tag:nuke24.net,2026-11:s46c15005:NodeType:Tainted
+short-description: wrapper marking un-vetted parse output
+Children: exactly one root node (Document or Fragment). Every parser
+(org, markdown, TEF, JSON import) returns a Tainted tree; the renderers
+(org/markdown/HTML/TEF emitters) refuse to emit trees containing one.
+The caller removes the wrapper with TOGoS_TS1009_Common_Taint::untaint()
+once it has applied whatever policy transforms it considers sufficient
+(e.g. TOGoS_TS1009_Transform_RefRewriting). Taint is thus a mandatory
+checkpoint, not a security boundary: it cannot tell a vetted tree from
+an ignored flag, only force the decision to happen somewhere greppable.
+JSON export keeps the wrapper (storage round-trips stay tainted).
+
 =node-type tag:nuke24.net,2026-11:s46c15005:NodeType:Document
 short-description: root of a whole parsed input
 Children are block nodes.

@@ -11,9 +11,9 @@ class TOGoS_TS1009_Emitter_TEFEmitterTest extends TOGoS_SimplerTest_TestCase
 {
 	/** @return array [emitText, byteIdentical, fixpoint] */
 	private function roundTrip( $src ) {
-		$t1 = TOGoS_TS1009_Parser_TEFParser::parse( $src, 'r.tef' );
+		$t1 = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_TEFParser::parse( $src, 'r.tef' ) );
 		$e1 = (string)TOGoS_TS1009_Emitter_TEFEmitter::format( $t1 );
-		$t2 = TOGoS_TS1009_Parser_TEFParser::parse( $e1, 'r.tef' );
+		$t2 = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_TEFParser::parse( $e1, 'r.tef' ) );
 		$e2 = (string)TOGoS_TS1009_Emitter_TEFEmitter::format( $t2 );
 		return [ $e1, $e1 === $src, $e1 === $e2 ];
 	}
@@ -33,7 +33,7 @@ class TOGoS_TS1009_Emitter_TEFEmitterTest extends TOGoS_SimplerTest_TestCase
 		// emission always prefixes a tab; space-indented input drifts on
 		// FIRST emit, then freezes
 		$src = "note: split\n  across lines\n"; // two-space indent
-		$t = TOGoS_TS1009_Parser_TEFParser::parse( $src, 's.tef' );
+		$t = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_TEFParser::parse( $src, 's.tef' ) );
 		$e1 = (string)TOGoS_TS1009_Emitter_TEFEmitter::format( $t );
 		$this->assertSame( "note: split\n\t across lines\n", $e1,
 			'tab replaces one space; the value keeps the other' );
@@ -50,11 +50,11 @@ class TOGoS_TS1009_Emitter_TEFEmitterTest extends TOGoS_SimplerTest_TestCase
 
 	public function testCompactHeaderNormalizesToSpaced() {
 		$src = "x-rdf-subject:http://example.org\nnext: ok\n";
-		$t = TOGoS_TS1009_Parser_TEFParser::parse( $src, 'c.tef' );
+		$t = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_TEFParser::parse( $src, 'c.tef' ) );
 		$e1 = (string)TOGoS_TS1009_Emitter_TEFEmitter::format( $t );
 		$this->assertSame( "x-rdf-subject: http://example.org\nnext: ok\n", $e1,
 			'compact header canonicalized (and warned at parse)' );
-		$t2 = TOGoS_TS1009_Parser_TEFParser::parse( $e1, 'c.tef' );
+		$t2 = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_TEFParser::parse( $e1, 'c.tef' ) );
 		$this->assertSame( [], TOGoS_TS1009_Common_Diagnostics::collect( $t2 ), 'canonical text is clean' );
 		$this->assertSame( $e1, (string)TOGoS_TS1009_Emitter_TEFEmitter::format( $t2 ) );
 	}
@@ -73,19 +73,19 @@ class TOGoS_TS1009_Emitter_TEFEmitterTest extends TOGoS_SimplerTest_TestCase
 		// warning will not reappear. Byte-reproducing malformed input is
 		// explicitly NOT a goal (unlike org/md document markup).
 		$src = "just prose, not a header\n";
-		$t = TOGoS_TS1009_Parser_TEFParser::parse( $src, 'w.tef' );
+		$t = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_TEFParser::parse( $src, 'w.tef' ) );
 		$this->assertSame( 1, count( TOGoS_TS1009_Common_Diagnostics::collect( $t ) ), 'bad header line warns' );
 		$e = (string)TOGoS_TS1009_Emitter_TEFEmitter::format( $t );
 		$this->assertSame( "\njust prose, not a header\n", $e, 'canonical form: separator blank added' );
-		$t2 = TOGoS_TS1009_Parser_TEFParser::parse( $e, 'w.tef' );
+		$t2 = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_TEFParser::parse( $e, 'w.tef' ) );
 		$this->assertSame( [], TOGoS_TS1009_Common_Diagnostics::collect( $t2 ), 'warning is one-shot on irregular input' );
 		$this->assertSame( $e, (string)TOGoS_TS1009_Emitter_TEFEmitter::format( $t2 ), 'output byte-stable from there' );
 	}
 
 	public function testJsonTransportLosslessForTefTrees() {
 		$src = "=e x\nk: v\n\nbody\n";
-		$t = TOGoS_TS1009_Parser_TEFParser::parse( $src, 'j.tef' );
-		$back = TOGoS_TS1009_Common_JSON::parse( (string)TOGoS_TS1009_Common_JSON::format( $t ) );
+		$t = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_TEFParser::parse( $src, 'j.tef' ) );
+		$back = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Common_JSON::parse( (string)TOGoS_TS1009_Common_JSON::format( $t ) ) );
 		$this->assertSame( (string)TOGoS_TS1009_Emitter_TEFEmitter::format( $t ), (string)TOGoS_TS1009_Emitter_TEFEmitter::format( $back ) );
 	}
 
@@ -93,10 +93,10 @@ class TOGoS_TS1009_Emitter_TEFEmitterTest extends TOGoS_SimplerTest_TestCase
 		// pickle round-8 M2: the fixture must be LOADED by the suite, not
 		// just exist -- claims about it cannot rot unpinned
 		$src = file_get_contents( dirname( __DIR__, 6 ) . '/fixtures/tef/kitchen-sink.tef' );
-		$t1 = TOGoS_TS1009_Parser_TEFParser::parse( $src, 'ks.tef' );
+		$t1 = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_TEFParser::parse( $src, 'ks.tef' ) );
 		$e1 = (string)TOGoS_TS1009_Emitter_TEFEmitter::format( $t1 );
 		$this->assertSame( $src, $e1, 'fixture re-emits byte-identically' );
-		$t2 = TOGoS_TS1009_Parser_TEFParser::parse( $e1, 'ks.tef' );
+		$t2 = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_TEFParser::parse( $e1, 'ks.tef' ) );
 		$this->assertSame( $e1, (string)TOGoS_TS1009_Emitter_TEFEmitter::format( $t2 ), 'and is a fixpoint' );
 		$this->assertSame( [], TOGoS_TS1009_Common_Diagnostics::collect( $t1 ), 'zero warnings' );
 		$kinds = [];
@@ -117,10 +117,10 @@ class TOGoS_TS1009_Emitter_TEFEmitterTest extends TOGoS_SimplerTest_TestCase
 			foreach( $e['children'] ?? [] as $c ) {
 				if( ( $c['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::TEF_CONTENT
 					&& strpos( $c['text'], 'Wow today' ) !== false ) {
-					$o = TOGoS_TS1009_Parser_OrgParser::parse( $c['text'], 'ks.tef#body' );
+					$o = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( $c['text'], 'ks.tef#body' ) );
 					$x = (string)TOGoS_TS1009_Emitter_OrgEmitter::format( $o );
 					$this->assertSame( $x, (string)TOGoS_TS1009_Emitter_OrgEmitter::format(
-						TOGoS_TS1009_Parser_OrgParser::parse( $x, 'ks.tef#body' ) ), 'body feed fixpoints' );
+						TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( $x, 'ks.tef#body' ) ) ), 'body feed fixpoints' );
 					$this->assertTrue( strpos( $x, '= <- an equal sign' ) !== false,
 						'decoded content survives the org round-trip (re-escaping is Emitter_TEFEmitter\'s job, proven by the byte-identity above)' );
 				}

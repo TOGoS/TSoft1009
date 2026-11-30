@@ -82,22 +82,28 @@ value's provenance is explicit:
 
 ```php
 // parse — canonical input is Nife_Blob; plain strings accepted as
-// convenience. Returns the model tree: a plain array node (classRef,
-// per-type properties, children), every node carrying its sourceLocation
+// convenience. Returns a TAINTED tree (Tainted wrapper around the
+// Document): parsed content is un-vetted until you say otherwise.
 $tree = TOGoS_TS1009_Parser_OrgParser::parse( $blobOrString, $ref );
 $tree = TOGoS_TS1009_Parser_MarkdownParser::parse( $blobOrString, $ref );
 $tree = TOGoS_TS1009_Parser_TEFParser::parse( $blobOrString, $ref );   // TEF v0.3.0
 
 // semantic pass — opt-in, idempotent; org trees (no-op on the others):
 // attaches affiliated '#+' keywords to their elements, wraps file-keyword
-// preambles in Metadata nodes
+// preambles in Metadata nodes. Preserves taint.
 $tree = TOGoS_TS1009_Parser_OrgTransform::associate( $tree );
+
+// untaint — the explicit "safened to my satisfaction" declaration;
+// renderers refuse tainted trees until you call it (after whatever
+// policy transforms you consider adequate, e.g. Transform_RefRewriting)
+$tree = TOGoS_TS1009_Common_Taint::untaint( $tree );
 
 // format — returns a Nife_Blob; cast when you want text
 $htmlBlob = TOGoS_TS1009_Emitter_HTMLEmitter::format( $tree );
 $html     = (string) $htmlBlob;
 
-// JSON tree transport — the same format/parse verb pair as the emitters
+// JSON tree transport — unlike renderers it PRESERVES taint (stored
+// trees stay tainted), and import taints untainted input
 $encoded  = TOGoS_TS1009_Common_JSON::format( $tree );                 // Nife_Blob
 $restored = TOGoS_TS1009_Common_JSON::parse( $encoded );              // tree; blob or string accepted
 
@@ -111,7 +117,9 @@ Other helpers: `TOGoS_TS1009_Common_NodeTypes` (classRefs, flavors,
 `fromString`, the TOGETLTSV location grammar);
 `TOGoS_TS1009_Common_ForcedEndingNewlineBlob` (`of( $blob )` /
 `maybe( $blob, $force )` — adds a final LF if missing; a wrapper rather
-than a `format()` option so output policy stays at call sites).
+than a `format()` option so output policy stays at call sites);
+`TOGoS_TS1009_Common_Taint` (`taint` / `untaint` / `isTainted` — the
+parse/emit safety handshake).
 
 **Composition** is the caller's one-liner, not a wrapper the library
 hides — the model tree is the hub and JSON is its lossless transport
@@ -121,12 +129,16 @@ hides — the model tree is the hub and JSON is its lossless transport
 $orgText = file_get_contents( 'notes.org' );
 $ref     = 'notes.org';
 $md      = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format(
-	TOGoS_TS1009_Parser_OrgParser::parse( $orgText, $ref ) );
+	TOGoS_TS1009_Common_Taint::untaint(
+		TOGoS_TS1009_Parser_OrgParser::parse( $orgText, $ref ) ) );
 
 $html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format(
-	TOGoS_TS1009_Parser_OrgTransform::associate( TOGoS_TS1009_Parser_OrgParser::parse( $orgText, $ref ) ) );
+	TOGoS_TS1009_Common_Taint::untaint(
+		TOGoS_TS1009_Parser_OrgTransform::associate(
+			TOGoS_TS1009_Parser_OrgParser::parse( $orgText, $ref ) ) ) );
 
-// same-format format(parse($x)) is a canonicalizing no-op: idempotent thereafter
+// same-format format(untaint(parse($x))) is a canonicalizing no-op:
+// idempotent thereafter
 ```
 
 **Cross-format translation.** Where the target format has a native
@@ -144,12 +156,16 @@ parser:
 ```php
 $path    = 'notes.tef';
 $tefBlob = new Nife_FileBlob( $path );
-foreach( TOGoS_TS1009_Parser_TEFParser::parse( $tefBlob, $path )['children'] as $entry ) {
+$tefDoc  = TOGoS_TS1009_Parser_TEFParser::parse( $tefBlob, $path )['children'][0]; // untainted root
+foreach( $tefDoc['children'] as $entry ) {
 	// $entry: scope 'fileHeader'|'item' (items also carry type/id); children:
 	// TEFHeader/TEFDirective/Comment in order, then a trailing TEFContent
 	foreach( $entry['children'] as $child ) {
 		if( ( $child['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::TEF_CONTENT ) {
-			$org = TOGoS_TS1009_Parser_OrgParser::parse( $child['text'], $path.'#'.( $entry['id'] ?? 'file' ) );
+			// bodies arrive tainted too; untaint (or transform, then untaint)
+			// before emitting them
+			$org = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse(
+				$child['text'], $path.'#'.( $entry['id'] ?? 'file' ) ) );
 		}
 	}
 }
@@ -177,6 +193,14 @@ foreach( TOGoS_TS1009_Parser_TEFParser::parse( $tefBlob, $path )['children'] as 
 - Warning nodes render as **nothing** in org/markdown/TEF output
   (annotations must not move bytes) and as a visible
   `<div class="c15005-warning">` in HTML.
+- Parsers hand out **tainted** trees (`NodeType:Tainted` wrapper;
+  Perl taint-mode idiom). The four renderers refuse tainted input with
+  a `RuntimeException` — including wrappers found anywhere in the tree
+  — so emitting un-vetted content is a loud error, not a silent
+  default. `TOGoS_TS1009_Common_Taint::untaint( $tree )` is how you
+  declare "I have run whatever policy transforms I consider
+  sufficient"; `util/convert` does this implicitly (it is a dev tool).
+  Taint is a mandatory checkpoint, not a sandbox.
 - The HTML emitter renders script-executing url schemes (`javascript:`,
   `data:`, …) inert: the label stays visible, the destination moves from
   `href`/`src` to a `data-inert-*` attribute. Notes-app schemes

@@ -12,7 +12,7 @@
 class TOGoS_TS1009_Parser_WarningTest extends TOGoS_SimplerTest_TestCase
 {
 	private function parse( $org ) {
-		return TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $org ), 'w.org' );
+		return TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $org ), 'w.org' ) );
 	}
 
 	private function refs( $nodes ) {

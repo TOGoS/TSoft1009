@@ -28,7 +28,7 @@ class TOGoS_TS1009_Emitter_FidelityTest extends TOGoS_SimplerTest_TestCase
 	}
 
 	public function testStructureCounts() {
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $this->fixture() ), 'ks.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $this->fixture() ), 'ks.org' ) );
 		$kinds = [];
 		$tally = function ( $n ) use ( &$tally, &$kinds ) {
 			$k = str_replace( 'tag:nuke24.net,2026-11:s46c15005:NodeType:', '', $n['classRef'] );
@@ -55,7 +55,7 @@ class TOGoS_TS1009_Emitter_FidelityTest extends TOGoS_SimplerTest_TestCase
 	}
 
 	public function testBackslashesInsideCellsPreserved() {
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $this->fixture() ), 'ks.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $this->fixture() ), 'ks.org' ) );
 		$found = false;
 		array_walk_recursive( $doc, function ( $v ) use ( &$found ) {
 			if( is_string( $v ) && strpos( $v, 'x\\y' ) !== false ) $found = true;
@@ -64,16 +64,16 @@ class TOGoS_TS1009_Emitter_FidelityTest extends TOGoS_SimplerTest_TestCase
 	}
 
 	public function testKitchenSinkIsWarningFree() {
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $this->fixture() ), 'ks.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $this->fixture() ), 'ks.org' ) );
 		$ws = TOGoS_TS1009_Common_Diagnostics::collect( $doc );
 		$this->assertSame( [], $ws, 'fixture stays clean: '.TOGoS_TS1009_Common_Diagnostics::summarize( $ws ) );
 	}
 
 	public function testRoundTripFidelity() {
 		$src = $this->fixture();
-		$doc1 = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $src ), 'ks.org' );
+		$doc1 = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $src ), 'ks.org' ) );
 		$text = (string)TOGoS_TS1009_Emitter_OrgEmitter::format( $doc1 );
-		$doc2 = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $text ), 'ks.org' );
+		$doc2 = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $text ), 'ks.org' ) );
 		$this->assertSame( $text, (string)TOGoS_TS1009_Emitter_OrgEmitter::format( $doc2 ), 'emission is a fixpoint' );
 		$this->assertSame( $this->norm( $src ), $this->norm( $text ),
 			'content preserved up to documented canonicalizations' );
@@ -84,23 +84,23 @@ class TOGoS_TS1009_Emitter_FidelityTest extends TOGoS_SimplerTest_TestCase
 		// Common_JSON round-trips trees losslessly, so a tree can cross a
 		// process boundary mid-conversion without changing meaning
 		$src = "* Head\n\ntext *b* [[u][d]]\n\n#+begin_example\nraw\n#+end_example\n";
-		$tree = TOGoS_TS1009_Parser_OrgParser::parse( $src, 't.org' );
+		$tree = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( $src, 't.org' ) );
 		$json = (string)TOGoS_TS1009_Common_JSON::format( $tree );
-		$back = TOGoS_TS1009_Common_JSON::parse( $json );
+		$back = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Common_JSON::parse( $json ) );
 		$this->assertSame( (string)TOGoS_TS1009_Emitter_OrgEmitter::format( $tree ),
 			(string)TOGoS_TS1009_Emitter_OrgEmitter::format( $back ), 'org->json->org == org->org' );
 		$this->assertSame( (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( $tree ),
 			(string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( $back ), 'org->json->md == org->md' );
 		// same-format composition is a canonicalizing no-op: idempotent
-		$once = (string)TOGoS_TS1009_Emitter_OrgEmitter::format( TOGoS_TS1009_Parser_OrgParser::parse( $src, 't.org' ) );
-		$twice = (string)TOGoS_TS1009_Emitter_OrgEmitter::format( TOGoS_TS1009_Parser_OrgParser::parse( $once, 't.org' ) );
+		$once = (string)TOGoS_TS1009_Emitter_OrgEmitter::format( TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( $src, 't.org' ) ) );
+		$twice = (string)TOGoS_TS1009_Emitter_OrgEmitter::format( TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( $once, 't.org' ) ) );
 		$this->assertSame( $once, $twice );
 	}
 
 	public function testLiteralInteriorByteExact() {
 		// Pickle round-4 L2: make FidelityTest self-standing — norm() alone
 		// could not notice dropped newlines inside a verbatim region.
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $this->fixture() ), 'ks.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $this->fixture() ), 'ks.org' ) );
 		$literal = null;
 		$find = function ( $n ) use ( &$find, &$literal ) {
 			if( ( $n['classRef'] ?? '' ) === 'tag:nuke24.net,2026-11:s46c15005:NodeType:OrgLiteral' ) $literal = $n;

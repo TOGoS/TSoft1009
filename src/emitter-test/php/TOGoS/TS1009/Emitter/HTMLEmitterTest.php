@@ -17,15 +17,15 @@ class TOGoS_TS1009_Emitter_HTMLEmitterTest extends TOGoS_SimplerTest_TestCase
 
 	public function testLineBreakRendersAsBr() {
 		// Relocated from LineBreakTest (parser tests stay parser-only).
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( "first\\\nsecond\n" ), 'b.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( "first\\\nsecond\n" ), 'b.org' ) );
 		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( $doc );
 		$this->assertTrue( strpos( $html, "<p>first<br>\nsecond</p>" ) !== false,
 			'hard break becomes <br> inside the paragraph: '.str_replace( "\n", '\\n', $html ) );
 	}
 
 	public function testWarningRendersVisiblyInHtml() {
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
-			":PROPERTIES:\nbad line\n:END:\n" ), 'w.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
+			":PROPERTIES:\nbad line\n:END:\n" ), 'w.org' ) );
 		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( $doc );
 		$this->assertTrue( strpos( $html, '<div class="c15005-warning"' ) !== false,
 			'warning visible: '.str_replace( "\n", '\\n', $html ) );
@@ -34,8 +34,8 @@ class TOGoS_TS1009_Emitter_HTMLEmitterTest extends TOGoS_SimplerTest_TestCase
 	}
 
 	public function testDrawerRendersAsDefinitionList() {
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse(
-			":PROPERTIES:\n:CUSTOM_ID: abc\n:STATUS:\n:END:\n", 'd.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse(
+			":PROPERTIES:\n:CUSTOM_ID: abc\n:STATUS:\n:END:\n", 'd.org' ) );
 		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( $doc );
 		$this->assertTrue( strpos( $html,
 			'<dl class="org-metadata" data-flavor="propertiesDrawer"><dt>CUSTOM_ID</dt><dd>abc</dd>'.
@@ -44,8 +44,8 @@ class TOGoS_TS1009_Emitter_HTMLEmitterTest extends TOGoS_SimplerTest_TestCase
 	}
 
 	public function testAssociatedDirectivesRenderAsProse() {
-		$assoc = TOGoS_TS1009_Parser_OrgTransform::associate( TOGoS_TS1009_Parser_OrgParser::parse(
-			"#+TITLE: Doc\n\n#+NAME: t1\n| a |\n#+TBLFM: x\n", 'h.org' ) );
+		$assoc = TOGoS_TS1009_Parser_OrgTransform::associate( TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse(
+			"#+TITLE: Doc\n\n#+NAME: t1\n| a |\n#+TBLFM: x\n", 'h.org' ) ) );
 		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( $assoc );
 		$this->assertTrue( strpos( $html,
 			'<dl class="org-metadata" data-flavor="orgHeader"><dt>TITLE</dt><dd>Doc</dd></dl>' ) !== false,
@@ -57,8 +57,8 @@ class TOGoS_TS1009_Emitter_HTMLEmitterTest extends TOGoS_SimplerTest_TestCase
 	}
 
 	public function testGoldenFromParsedOrg() {
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
-			"* Top\n\nBody.\n\n- one\n  * two\n- three\n\n** Sub\n\nx\n" ), 'g.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
+			"* Top\n\nBody.\n\n- one\n  * two\n- three\n\n** Sub\n\nx\n" ), 'g.org' ) );
 		$this->assertSame(
 			"<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n</head>\n<body>\n"
 			."<section>\n"
@@ -106,8 +106,8 @@ class TOGoS_TS1009_Emitter_HTMLEmitterTest extends TOGoS_SimplerTest_TestCase
 	}
 
 	public function testScriptUrlSchemesAreRenderedInert() {
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
-			"[[javascript:alert(1)][click]] [[http://ok.example/x][fine]] [[\tJaVaScRiPt:x][lead-ws]] [[data:text/html,x][sneak]]\n" ), 's.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
+			"[[javascript:alert(1)][click]] [[http://ok.example/x][fine]] [[\tJaVaScRiPt:x][lead-ws]] [[data:text/html,x][sneak]]\n" ), 's.org' ) );
 		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( $doc );
 		$this->assertTrue( strpos( $html, ' href="javascript' ) === false, 'no live js href: '.$html );
 		$this->assertTrue( strpos( $html, ' href="data:' ) === false, 'no data: href' );
@@ -137,8 +137,8 @@ class TOGoS_TS1009_Emitter_HTMLEmitterTest extends TOGoS_SimplerTest_TestCase
 	}
 
 	public function testHtmlInlineRendering() {
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
-			"* A *bold* title\n\nx [[http://u1][one]] & <i>y</i>\n" ), 'h.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
+			"* A *bold* title\n\nx [[http://u1][one]] & <i>y</i>\n" ), 'h.org' ) );
 		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( $doc );
 		$this->assertTrue( strpos( $html, '<h1>A <strong>bold</strong> title</h1>' ) !== false,
 			'headline inline' );
@@ -148,8 +148,8 @@ class TOGoS_TS1009_Emitter_HTMLEmitterTest extends TOGoS_SimplerTest_TestCase
 	}
 
 	public function testTableRendersAsTbodyGroupedTable() {
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
-			"| h | k |\n|---|---|\n| 1 | x y |\n" ), 't.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
+			"| h | k |\n|---|---|\n| 1 | x y |\n" ), 't.org' ) );
 		$this->assertSame(
 			"<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n</head>\n<body>\n"
 			."<table>\n<tbody>\n<tr><td>h</td><td>k</td></tr>\n</tbody>\n"
@@ -159,8 +159,8 @@ class TOGoS_TS1009_Emitter_HTMLEmitterTest extends TOGoS_SimplerTest_TestCase
 	}
 
 	public function testOrgExtrasRenderAsCommentsAndPre() {
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse(
-			"# hi\n#+NAME: t1\n\n#+begin_example\n<raw>\n#+end_example\n", 'e.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse(
+			"# hi\n#+NAME: t1\n\n#+begin_example\n<raw>\n#+end_example\n", 'e.org' ) );
 		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( $doc );
 		$this->assertTrue( strpos( $html, '<!-- hi -->' ) !== false, 'comment' );
 		$this->assertTrue( strpos( $html, '<p class="org-directive">NAME: t1</p>' ) !== false, 'directive as prose' );
@@ -172,7 +172,7 @@ class TOGoS_TS1009_Emitter_HTMLEmitterTest extends TOGoS_SimplerTest_TestCase
 		// Pickle round-4 H1 lineage: a value containing '-->' must not be
 		// able to fabricate markup -- escaping covers it now that values
 		// render as element text instead of comment bodies.
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( "#+NAME: a-->b\n", 'd.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( "#+NAME: a-->b\n", 'd.org' ) );
 		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( $doc );
 		$this->assertTrue( strpos( $html, '<p class="org-directive">NAME: a--&gt;b</p>' ) !== false,
 			'escaped: '.str_replace( "\n", '\\n', $html ) );
@@ -223,8 +223,8 @@ class TOGoS_TS1009_Emitter_HTMLEmitterTest extends TOGoS_SimplerTest_TestCase
 	public function testItemCodeBlockRendersOnceAsPre() {
 		// Pickle 3 H2: Item > CodeBlock must not appear both glued into the
 		// marker line AND as <pre> (third sighting of the blacklist bug).
-		$doc = TOGoS_TS1009_Parser_MarkdownParser::parse( new Nife_StringBlob(
-			"- item\n  ```\ncode\n  ```\n" ), 'g.md' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_MarkdownParser::parse( new Nife_StringBlob(
+			"- item\n  ```\ncode\n  ```\n" ), 'g.md' ) );
 		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( $doc );
 		$this->assertFalse( strpos( $html, 'itemcode' ) !== false, 'no glued code text' );
 		$this->assertSame( 1, substr_count( $html, '<pre>' ), 'exactly one pre block' );
@@ -236,8 +236,8 @@ class TOGoS_TS1009_Emitter_HTMLEmitterTest extends TOGoS_SimplerTest_TestCase
 		// Pickle 2 H1: inline children of Items used to render twice (once
 		// via inline(), once as div shells) because the block filter only
 		// knew Text.
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
-			"- a *b* and [[u1]]\n" ), 'i.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
+			"- a *b* and [[u1]]\n" ), 'i.org' ) );
 		$this->assertSame(
 			"<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n</head>\n<body>\n"
 			."<ul>\n<li>a <strong>b</strong> and <a href=\"u1\">u1</a></li>\n</ul>\n"

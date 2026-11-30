@@ -18,6 +18,7 @@
 class TOGoS_TS1009_Emitter_MarkdownEmitter
 {
 	public static function format( array $root ) {
+		TOGoS_TS1009_Common_Taint::requireUntainted( $root, 'MarkdownEmitter::format' );
 		$blocks = [];
 		foreach( $root['children'] ?? [] as $child ) {
 			$block = self::block( $child, 0 );

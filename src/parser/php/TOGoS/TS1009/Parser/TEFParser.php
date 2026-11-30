@@ -69,14 +69,14 @@ class TOGoS_TS1009_Parser_TEFParser
 		$children = $p->entries;
 		$first = $children === [] ? null : $children[0]['sourceLocation'];
 		$last = $children === [] ? null : $children[count( $children ) - 1]['sourceLocation'];
-		return [
+		return TOGoS_TS1009_Common_Taint::taint( [
 			'classRef' => TOGoS_TS1009_Common_NodeTypes::DOCUMENT,
 			'children' => $children,
 			'sourceLocation' => $first === null ? TOGoS_TS1009_Common_SourceLocation::create( $sourceRef, 0, 0, 0, 0, 0, 0 )
 				: TOGoS_TS1009_Common_SourceLocation::create( $sourceRef,
 					$first['startByte'], $first['startLine'], $first['startCol'],
 					$last['endByte'], $last['endLine'], $last['endCol'] ),
-		];
+		] );
 	}
 
 	private function __construct() {}

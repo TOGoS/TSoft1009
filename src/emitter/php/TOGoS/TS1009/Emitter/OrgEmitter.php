@@ -17,6 +17,7 @@ class TOGoS_TS1009_Emitter_OrgEmitter
 {
 	/** @return Nife_Blob org text for the given root node array. */
 	public static function format( array $document ) {
+		TOGoS_TS1009_Common_Taint::requireUntainted( $document, 'OrgEmitter::format' );
 		$blocks = [];
 		foreach( $document['children'] as $child ) {
 			$block = self::block( $child, 0 );

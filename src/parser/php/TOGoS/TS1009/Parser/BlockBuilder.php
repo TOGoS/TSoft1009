@@ -60,7 +60,7 @@ abstract class TOGoS_TS1009_Parser_BlockBuilder
 		$splitter = new TOGoS_TS1009_Common_LineSplitter( $sourceRef, $parser );
 		$source->writeTo( $splitter );
 		$splitter( null );
-		return $sink->getRoot();
+		return TOGoS_TS1009_Common_Taint::taint( $sink->getRoot() );
 	}
 
 	/** Feed one line token, or null for end-of-input. */

@@ -12,7 +12,7 @@
 class TOGoS_TS1009_Parser_TEFParserTest extends TOGoS_SimplerTest_TestCase
 {
 	private function parse( $tef ) {
-		return TOGoS_TS1009_Parser_TEFParser::parse( $tef, 't.tef' );
+		return TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_TEFParser::parse( $tef, 't.tef' ) );
 	}
 
 	private function refs( $nodes ) {

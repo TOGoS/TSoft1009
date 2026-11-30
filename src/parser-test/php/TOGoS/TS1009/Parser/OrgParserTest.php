@@ -14,7 +14,7 @@
 class TOGoS_TS1009_Parser_OrgParserTest extends TOGoS_SimplerTest_TestCase
 {
 	private function parse( $orgText ) {
-		return TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $orgText ), 'test.org' );
+		return TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $orgText ), 'test.org' ) );
 	}
 
 

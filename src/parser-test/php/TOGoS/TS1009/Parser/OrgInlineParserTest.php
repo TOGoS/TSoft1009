@@ -20,7 +20,7 @@ class TOGoS_TS1009_Parser_OrgInlineParserTest extends TOGoS_SimplerTest_TestCase
 	private const T = 'tag:nuke24.net,2026-11:s46c15005:NodeType:';
 
 	private function paraChildren( $line ) {
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $line."\n" ), 'i.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $line."\n" ), 'i.org' ) );
 		return $doc['children'][0]['children']; // Paragraph
 	}
 
@@ -129,13 +129,13 @@ class TOGoS_TS1009_Parser_OrgInlineParserTest extends TOGoS_SimplerTest_TestCase
 	}
 
 	public function testItemsGetInlineToo() {
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( "- a *b* c\n" ), 'm.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( "- a *b* c\n" ), 'm.org' ) );
 		$item = $doc['children'][0];
 		$this->assertEquals( [ 'Text', 'Strong', 'Text' ], $this->refs( $item['children'] ) );
 	}
 
 	public function testHeadlineTitlesParseInline() {
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( "* The *big* day\n" ), 'h.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( "* The *big* day\n" ), 'h.org' ) );
 		$headline = $doc['children'][0]['children'][0];
 		$this->assertEquals( [ 'Text', 'Strong', 'Text' ], $this->refs( $headline['children'] ) );
 	}
@@ -168,7 +168,7 @@ class TOGoS_TS1009_Parser_OrgInlineParserTest extends TOGoS_SimplerTest_TestCase
 
 	public function testBlankOnlyDocumentStillSpansItsLines() {
 		// Pickle 2 L7: blank lines are the document's whole content here.
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( "\n\n" ), 'b.org' );
+		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( "\n\n" ), 'b.org' ) );
 		$this->assertSame( [ 0, 1 ], [
 			$doc['sourceLocation']['startByte'], $doc['sourceLocation']['endByte'],
 		], 'first line start .. last line content end (terminators always excluded)' );

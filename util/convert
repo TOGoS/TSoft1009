@@ -162,6 +162,11 @@ switch( $inputFormat ) {
 		fail( "no $inputFormat parser yet (html is output-only)" );
 }
 
+// convert is a developer tool: it untaints implicitly. Library users
+// decide their own safety policy (see TOGoS_TS1009_Transform_RefRewriting)
+// and declare the tree safe with TOGoS_TS1009_Common_Taint::untaint().
+$tree = TOGoS_TS1009_Common_Taint::untaint( $tree );
+
 // --- diagnostics (stderr only) ---
 
 $warnings = TOGoS_TS1009_Common_Diagnostics::collect( $tree );

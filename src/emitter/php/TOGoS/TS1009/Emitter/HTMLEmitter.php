@@ -18,6 +18,7 @@ class TOGoS_TS1009_Emitter_HTMLEmitter
 {
 	/** @return Nife_Blob HTML for the given root node array. */
 	public static function format( array $root ) {
+		TOGoS_TS1009_Common_Taint::requireUntainted( $root, 'HTMLEmitter::format' );
 		$classRef = $root['classRef'] ?? '';
 		if( $classRef === TOGoS_TS1009_Common_NodeTypes::DOCUMENT ) {
 			$inner = self::children( $root['children'] ?? [] );

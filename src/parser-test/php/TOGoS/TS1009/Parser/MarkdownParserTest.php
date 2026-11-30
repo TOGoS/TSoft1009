@@ -18,7 +18,7 @@ class TOGoS_TS1009_Parser_MarkdownParserTest extends TOGoS_SimplerTest_TestCase
 	private const T = 'tag:nuke24.net,2026-11:s46c15005:NodeType:';
 
 	private function parse( $md ) {
-		return TOGoS_TS1009_Parser_MarkdownParser::parse( new Nife_StringBlob( $md ), 'test.md' );
+		return TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_MarkdownParser::parse( new Nife_StringBlob( $md ), 'test.md' ) );
 	}
 
 	private function refs( $nodes ) {

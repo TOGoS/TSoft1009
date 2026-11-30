@@ -1198,3 +1198,34 @@ multi-level nesting, Emacs-contrast link forms, control-char inline
 spans, drawer multi-line fold, inert-scheme rendering (case/tab/
 leading-ws variants). 21/234/620; lint 44; TEF 17/17, big-org fixpoint
 and big-md stability Y under both JIT modes; kitchen-sink unchanged.
+
+## 2026-11-30 - Taint tracking: parse returns wrapped trees, renderers refuse - Master Qwen (Qwen3.8 Flash)
+
+Follow-up to pickle r8 M4. Architect: emitter-side scheme blocking
+"reminds me of magic quotes -- I did NOT ask you to add all those
+backslashes". Doctrine settled: **emitters serialize, transforms
+edit**. M4's policy moves out of HTMLEmitter into an opt-in tree
+transform (next entry), and the safety story becomes a Perl-style
+taint handshake instead of a silent default:
+
+- Every parser (org/md/tef/JSON-import) wraps its Document in
+  NodeType:Tainted. The four renderers throw on a tainted tree, with
+  the wrapper detected ANYWHERE (nested wrappers from hand-built/JSON
+  trees count too). The consumer opts out explicitly:
+  Taint::untaint( $tree ) = "I've safened this to my satisfaction".
+  format(parse(x)) is therefore an ERROR by design; the README idiom
+  is format(untaint(parse(x))). Architect: "a bit harsh. But not that
+  bad."
+- associate() preserves the wrapper (diagnostics/collect unchanged --
+  the walk is transparent). JSON export PRESERVES taint (a stored
+  tree stays un-vetted); JSON import TAINTS (taint is idempotent, so
+  already-wrapped trees round-trip losslessly -- pinned by test).
+- util/convert untaints implicitly: a CLI cannot fail "by policy"
+  when its whole job is conversion; noted in-file.
+- Wrapper-vs-flag: architect suggested wrapper node, adopted -- it
+  survives array surgery as a visible node, round-trips through the
+  transport, and can be checked by any tree walker without a
+  side-channel. Vocabulary: NodeType:Tainted in c15005.tef.
+- Taint is explicitly NOT a sandbox: nothing stops untainted trees
+  from containing whatever; it forces the decision to a greppable
+  line. Stated in vocab and README so nobody over-reads it.

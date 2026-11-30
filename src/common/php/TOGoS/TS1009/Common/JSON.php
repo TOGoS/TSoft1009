@@ -18,12 +18,12 @@ class TOGoS_TS1009_Common_JSON
 		return new EarthIT_JSON_PrettyPrintedJSONBlob( $document );
 	}
 
-	/** @return array the document tree from a JSON blob/string (throws on garbage). */
+	/** @return array the (tainted) document tree from a JSON blob/string (throws on garbage). */
 	public static function parse( $jsonThing ) {
 		$decoded = EarthIT_JSON::decode( $jsonThing );
 		if( !is_array( $decoded ) ) {
 			throw new RuntimeException( 'Common_JSON: decoded value is not an object/array' );
 		}
-		return $decoded;
+		return TOGoS_TS1009_Common_Taint::taint( $decoded );
 	}
 }

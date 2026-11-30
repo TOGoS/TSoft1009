@@ -28,6 +28,7 @@ class TOGoS_TS1009_Emitter_TEFEmitter
 {
 	/** @return Nife_Blob of TEF text for a Document (or Fragment of entries). */
 	public static function format( array $document ) {
+		TOGoS_TS1009_Common_Taint::requireUntainted( $document, 'TEFEmitter::format' );
 		$out = '';
 		$entries = $document['children'] ?? [];
 		$n = count( $entries );

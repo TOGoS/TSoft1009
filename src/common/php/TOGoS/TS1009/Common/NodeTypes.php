@@ -10,6 +10,8 @@ class TOGoS_TS1009_Common_NodeTypes
 	public const SPACE = 'tag:nuke24.net,2026-11:s46c15005:';
 
 	public const DOCUMENT = self::SPACE.'NodeType:Document';
+	/** Wrapper marking un-vetted parse output; see Common_Taint. */
+	public const TAINTED = self::SPACE.'NodeType:Tainted';
 	public const FRAGMENT = self::SPACE.'NodeType:Fragment';
 	public const SECTION = self::SPACE.'NodeType:Section';
 	public const HEADLINE = self::SPACE.'NodeType:Headline';
