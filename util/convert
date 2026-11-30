@@ -181,7 +181,8 @@ foreach( $outputs as $output ) {
 		case 'tef': $blob = TOGoS_TS1009_Emitter_TEFEmitter::format( $tree ); break;
 		case 'json': $blob = TOGoS_TS1009_Common_JSON::format( $tree ); break;
 	}
-	// guarantee: all output ends in exactly one LF
+	// all output ends in exactly one LF; for tef that may append an LF
+	// to the last entry's content (tef:content-length is the exact hatch)
 	$blob = TOGoS_TS1009_Common_ForcedEndingNewlineBlob::of( $blob );
 	$fh = STDOUT;
 	if( $path !== '-' ) {

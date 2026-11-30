@@ -1023,3 +1023,6 @@ in a newline, this adds one" is complete. Trimmed everywhere; behavior
 untouched. Also recorded there (devlog-only): the TEF parser exists to
 READ adjacent projects' vocab files, tef->tef purity is nice-to-have,
 and tef:content-length stays the unimplemented exactness hatch.
+
+Shortened, not deleted, per architect: the CLI keeps a two-line tef
+caveat at the unconditional-of() call -- that's the reader who needs it.
