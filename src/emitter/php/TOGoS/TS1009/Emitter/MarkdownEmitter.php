@@ -1,7 +1,10 @@
 <?php
 
 /**
- * Node tree -> canonical markdown (see MdTest for the emitted forms).
+ * Node tree -> canonical markdown (see MarkdownEmitterTest for the
+ * emitted forms). This is the basic flavor: structures markdown has
+ * natively map over, org-specific ones degrade per the policy seams
+ * below (orgLiteralAsMd); alternative flavors are sibling classes.
  *
  * Canonicalization notes: one blank line between blocks; list markers
  * preserved with two-space nesting indent; block children of Items are
@@ -105,10 +108,7 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 			case TOGoS_TS1009_Common_NodeTypes::METADATA:
 				return self::metadataLines( $node );
 			case TOGoS_TS1009_Common_NodeTypes::ORG_LITERAL:
-				$out = $node['open'];
-				if( $node['text'] !== '' ) $out .= "\n".$node['text'];
-				if( $node['close'] !== '' ) $out .= "\n".$node['close'];
-				return $out;
+				return self::orgLiteralAsMd( $node );
 			default:
 				$text = self::inlineLine( $node );
 				return $text === '' ? null : $text;
@@ -129,13 +129,37 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 	}
 
 	private static function fence( array $node ) {
-		$text = self::codeText( $node );
+		return self::fenceString( self::codeText( $node ), $node['language'] ?? null );
+	}
+
+	/**
+	 * Cross-format policy seam: org literals WITH a markdown equivalent
+	 * (src/quote/example -> fence; the block argument -> info string, so
+	 * '#+begin_src python' keeps its language) get it; everything else
+	 * (center, verse, unknown) degrades to visible verbatim text.
+	 * Different-flavor markdown is a different class over these seams,
+	 * never a flag on format().
+	 */
+	private static function orgLiteralAsMd( array $node ) {
+		if( preg_match( '/^[ \t]*#\+begin_([A-Za-z0-9_]+)(?:[ \t]+(.*))?$/i', $node['open'] ?? '', $m )
+			&& in_array( strtolower( $m[1] ), [ 'src', 'quote', 'example' ], true ) ) {
+			$arg = isset( $m[2] ) ? trim( $m[2] ) : '';
+			return self::fenceString( $node['text'] ?? '', $arg === '' ? null : $arg );
+		}
+		$out = $node['open'];
+		if( ( $node['text'] ?? '' ) !== '' ) $out .= "\n".$node['text'];
+		if( ( $node['close'] ?? '' ) !== '' ) $out .= "\n".$node['close'];
+		return $out;
+	}
+
+	/** Fence construction shared by CodeBlocks and fenced org literals. */
+	private static function fenceString( $text, $lang ) {
 		$char = preg_match( '/^ {0,3}`{3,}/m', $text ) ? '~' : '`';
 		$len = 3;
 		if( preg_match_all( '/^ {0,3}('.preg_quote( $char, '/' ).'{3,})/m', $text, $mm ) ) {
 			$len = max( array_map( 'strlen', $mm[1] ) ) + 1;
 		}
-		$open = str_repeat( $char, $len ).( isset( $node['language'] ) ? ' '.$node['language'] : '' );
+		$open = str_repeat( $char, $len ).( $lang !== null ? ' '.$lang : '' );
 		return $open."\n".$text."\n".str_repeat( $char, $len );
 	}
 

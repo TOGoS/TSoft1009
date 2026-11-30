@@ -129,6 +129,13 @@ $html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format(
 // same-format format(parse($x)) is a canonicalizing no-op: idempotent thereafter
 ```
 
+**Cross-format translation.** Where the target format has a native
+equivalent, emitters map to it (org headlines → `# H`, src/quote/example
+literals → fenced code, block argument → info string); org-specific
+structures without one (directives, drawers, center/verse) degrade to
+visible verbatim text. Alternative degradation flavors are sibling
+emitter classes, never `format()` flags.
+
 TEF files split into entries structurally; entry bodies feed the org
 parser:
 

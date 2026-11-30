@@ -1026,3 +1026,43 @@ and tef:content-length stays the unimplemented exactness hatch.
 
 Shortened, not deleted, per architect: the CLI keeps a two-line tef
 caveat at the unconditional-of() call -- that's the reader who needs it.
+
+## 2026-11-29 - Cross-format translation policy: native map or degrade to text - Master Qwen (Qwen3.8 Flash)
+
+Architect's rule, prompted by kitchen-sink org->md emitting '#+begin_example'
+lines as raw text: when the target lacks a native equivalent, convert the
+structure to (visible) text; src/quote/example DO have one -- three-
+backtick fences -- so use it, accepting loss of the input/output
+(src vs example) distinction. Implemented in MarkdownEmitter: new seam
+method orgLiteralAsMd() (the ONLY degradation decisions for md) fences
+src/quote/example with the block argument as info string (so
+'#+begin_src python' keeps its language, and 'begin_example diff' too);
+center/verse/unknown stay verbatim text. Fence construction refactored
+into fenceString() shared with CodeBlocks -- so the ~~~-vs-``` escape
+logic and "``` " language spacing semantics are one implementation
+(preserved old isset('') trailing-space quirk deliberately via
+$lang !== null to avoid behavior drift in existing pins).
+
+Door-left-open (architect's explicit ask, minimal form): "how to
+convert to text" is flavor-dependent, notably for HTML (many ways to
+represent org constructs). Decision: flavors are SIBLING CLASSES over
+per-construct policy methods (matching the parser architecture's
+dialects-are-classes precedent), never option bags on format() --
+consistent with the just-deleted facade and the format($tree) purity.
+No inheritance/sealing machinery added now ("pick something basic");
+when a real second flavor exists, extract a base or copy the class.
+Noted alternative for a future flavor: quote -> blockquote is arguably
+the truer native map than a fence (user chose fence for v1 simplicity).
+
+Policy stated in MarkdownEmitter + orgLiteralAsMd docblocks and a new
+README "Cross-format translation" paragraph (kept to 4 lines per the
+comment-diet lesson).
+
+New pins in MarkdownEmitterTest: example->fence, src argument->info
+string (both cases of begin), quote fences / center verbatim,
+backtick-content ~~~ escape via the shared helper, org->md->md text
+fixpoint. Existing suite untouched incl. the FidelityTest json->md
+transport pins (fences round-trip through CodeBlock cleanly). Test
+repair en route: an earlier sed had left an orphaned drawer-test
+body below my inserted block (lint caught; PHP forbids stray class
+members). 21 cases / 219 sub-cases / 573 assertions; lint 44.

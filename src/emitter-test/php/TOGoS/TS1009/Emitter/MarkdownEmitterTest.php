@@ -124,11 +124,51 @@ class TOGoS_TS1009_Emitter_MarkdownEmitterTest extends TOGoS_SimplerTest_TestCas
 	}
 
 	public function testDrawerSurvivesMdEmission() {
-		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
-			"* H\n:PROPERTIES:\n:CUSTOM_ID: abc\n:STATUS: go\n:END:\n\nbody\n" ), 'd.org' );
+		$doc = TOGoS_TS1009_Parser_OrgParser::parse(
+			"* H\n:PROPERTIES:\n:CUSTOM_ID: abc\n:STATUS: go\n:END:\n\nbody\n", 'd.org' );
 		$md = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( $doc ); // heading converts to '# H'; drawer lines do not
 		$this->assertTrue(
 			strpos( $md, ":PROPERTIES:\n:CUSTOM_ID: abc\n:STATUS: go\n:END:" ) !== false,
 			'drawer survives the md emitter intact: '.str_replace( "\n", '\\n', $md ) );
+	}
+
+	// --- org-specific structures in markdown (cross-format policy) ---
+
+	public function testOrgExampleBecomesFence() {
+		$md = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( TOGoS_TS1009_Parser_OrgParser::parse(
+			"#+begin_example\nverbatim |not| a table\n\nmore\n#+end_example\n", 'x.org' ) );
+		$this->assertSame( "```\nverbatim |not| a table\n\nmore\n```\n", $md );
+	}
+
+	public function testOrgSrcCarriesArgumentAsInfoString() {
+		$md = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( TOGoS_TS1009_Parser_OrgParser::parse(
+			"#+BEGIN_SRC sh\necho hi\n#+END_SRC\n", 'x.org' ) );
+		$this->assertSame( "``` sh\necho hi\n```\n", $md );
+		$md2 = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( TOGoS_TS1009_Parser_OrgParser::parse(
+			"#+begin_example diff\n--- a\n+++ b\n#+end_example\n", 'x.org' ) );
+		$this->assertSame( "``` diff\n--- a\n+++ b\n```\n", $md2 );
+	}
+
+	public function testQuoteAlsoFencesAndCenterStaysVerbatimText() {
+		// policy: native equivalent -> map (src/quote/example -> fence);
+		// no native equivalent -> degrade to visible verbatim text
+		$md = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( TOGoS_TS1009_Parser_OrgParser::parse(
+			"#+begin_quote\nwise words\n#+end_quote\n\n#+begin_center\ncentered\n#+end_center\n", 'x.org' ) );
+		$this->assertTrue( strpos( $md, "```\nwise words\n```" ) !== false, 'quote fences: '.str_replace( "\n", '\\n', $md ) );
+		$this->assertTrue( strpos( $md, "#+begin_center\ncentered\n#+end_center" ) !== false, 'center degrades to text' );
+	}
+
+	public function testFenceEscapesBacktickContent() {
+		$md = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( TOGoS_TS1009_Parser_OrgParser::parse(
+			"#+begin_example\n```\nnested\n#+end_example\n", 'x.org' ) );
+		$this->assertSame( "~~~\n```\nnested\n~~~\n", $md, 'fence char logic shared with CodeBlocks' );
+	}
+
+	public function testOrgLiteralMdEmissionIsFixpoint() {
+		// org->md once, then md->md forever
+		$md1 = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( TOGoS_TS1009_Parser_OrgParser::parse(
+			"#+begin_example\nraw |stuff|\n#+end_example\n", 'x.org' ) );
+		$md2 = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( TOGoS_TS1009_Parser_MarkdownParser::parse( $md1, 'x.md' ) );
+		$this->assertSame( $md1, $md2 );
 	}
 }
