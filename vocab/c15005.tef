@@ -208,7 +208,9 @@ of the text; a final LF at EOF IS. An empty content region produces no
 node at all -- TEF is a data language, so irregular FORMATTING (a
 missing separator blank, demoted content) normalizes at emit rather
 than being reproduced byte-for-byte; Warning nodes mark what was
-irregular, one-shot.
+irregular, one-shot. The spec's tef:content-length header (for
+trimming trailing whitespace exactly) is not honored by the parser
+yet.
 
 =node-type tag:nuke24.net,2026-11:s46c15005:NodeType:OrgLiteral
 short-description: unparsed '#+BEGIN_X … #+END_X' block, verbatim

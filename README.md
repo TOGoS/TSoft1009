@@ -108,7 +108,10 @@ $report   = TOGoS_TS1009_Common_Diagnostics::summarize( $warnings );  // string,
 
 Other helpers: `TOGoS_TS1009_Common_NodeTypes` (classRefs, flavors,
 `isInline()`); `TOGoS_TS1009_Common_SourceLocation` (`toString` /
-`fromString`, the TOGETLTSV location grammar).
+`fromString`, the TOGETLTSV location grammar);
+`TOGoS_TS1009_Common_ForcedEndingNewlineBlob` (`of( $blob )` /
+`maybe( $blob, $force )` — adds a final LF if missing; a wrapper rather
+than a `format()` option so output policy stays at call sites).
 
 **Composition** is the caller's one-liner, not a wrapper the library
 hides — the model tree is the hub and JSON is its lossless transport
@@ -212,6 +215,12 @@ Pre-1.0: minor releases may rename classes or vocabulary terms;
 
     composer install    # once; needs PHP >= 7.4 and Composer
     make                # lint + test
+
+`util/convert` is a demo CLI over the same surface — outside the library
+on purpose, so the API keeps one obvious way per thing:
+
+    util/convert notes.org -o/html out.html -o/md -
+    util/convert --help
 
 `AGENT-DEVLOG.md` carries the running agent notes: decisions, traps,
 and review history.

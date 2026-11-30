@@ -855,3 +855,174 @@ seeded notes.org/notes.tef in /tmp (5/5 OK) -- the snippet-runner harness
 in /tmp/opencode/readme_run is now the standing check for README edits.
 
 Suite 20/208/554; lint 41.
+
+## 2026-11-29 - util/convert: demo CLI (architect spec) - Master Qwen (Qwen3.8 Flash)
+
+Spec: -i<format> <file|->, -o<format> <path|-> (repeatable), bare arg =
+input path with extension guessing; exactly one input, ANY number of
+outputs including zero -- "no special case for zero" except (architect
+follow-up) a stderr notice: "you didn't indicate any outputs; this will
+heat your CPU but not output anything". Lives in util/ (outside autoload
+on purpose -- demo, not API; no TIMTOWTDI pollution). Makefile lint now
+covers $(wildcard util/*).
+
+Design decisions: exit codes 2 usage / 1 I/O / 0 otherwise -- parse
+warnings go to stderr but do NOT change status (policy is the caller's,
+per the Diagnostics doctrine); associate() deliberately NOT baked in
+(faithful converter; the semantic pass is a library call); tef<->org
+cross-family conversions yield empty output with a stderr notice (the
+tree families differ), but tef->json->tef closes the circle byte-exact
+(verified) -- json transport is family-agnostic, a nice property to demo.
+
+Architect: Nife_FileBlob exists -- file input now uses it (dogfoods the
+canonical parse(Blob) interface; the demo was avoiding its own premise).
+STDIN stays slurp-and-StringBlob with a comment: a STDIN-backed
+Nife_Blob would make it fully streaming, "it has been done", not worth
+it for the demo.
+
+Broken-pipe polish (found by testing `| head`): fwrite failure now
+detected per chunk, writes stop quietly, stdout-closed exits 0 (unix
+convention), file-write failure exits 1. My smoke-test typos (-oout.org,
+-oord) twice produced "FAILING" output that was actually correct
+validation behavior -- re-read the error before filing a bug.
+
+Battery: byte-identical org->org via FileBlob; html == library-direct;
+zero-output notice+exit 0; html-in rejected (output-only); missing file
+exit 1; org->json->html == direct; tef->json->tef circle exact. Lint 42.
+
+## 2026-11-29 - The slash was literal: -i/<format> -o/<format> - Master Qwen (Qwen3.8 Flash)
+
+Architect's original spec read "-i/<format> <file>" and I mentally
+normalized the slash to getopt-style "-i<format>". Their follow-up
+clarified: literal slash. Now exactly as specced: -o/html, -i/json;
+slash-less forms rejected ("unrecognized option '-oorg'") -- one way.
+
+Epilogue to the earlier devlog note about my smoke-test "typos":
+writing -oord/-oout.org twice was my hands remembering the architect's
+actual spec while my code implemented the mistranslated one. When a
+typo recurs identically under load, suspect the spec interpretation,
+not the typist.
+
+Battery: slash-form byte-identical org->org, stdin, multi -o, json
+transport circle, zero-output notice, slash-less rejection. Lint 42.
+
+## 2026-11-29 - ForcedEndingNewlineBlob: component in library, policy at call sites - Master Qwen (Qwen3.8 Flash)
+
+Architect question (does the JSON blob end with a newline?) revealed a
+real gap: json and html format() output are LF-less at the tail (org/md/
+tef are LF-terminated). Architect's design, then refined twice mid-
+implementation:
+
+1. Wrapper blob, NOT format() options. Initial sketch had
+   format($tree, array $options) with 'forceTrailingNewline'; architect
+   vetoed the clutter -- "let the script add that wrapper for now." No
+   format() signature took an options parameter (verified: all five
+   still take only the tree). The library ships the component; the
+   call site owns the policy. maybe( $blob, bool ) takes a plain
+   boolean -- options arrays are a format()-era artifact, dead on
+   arrival.
+
+2. Null sentinels: I worried about writeTo end-of-stream signaling;
+   architect: blobs don't care -- writeTo drives the other writeTo
+   synchronously, so check AFTER it returns. Implementation matches:
+   forward chunks while remembering the last byte, append "\n" after
+   the inner call if needed; empty inner emits nothing (no unterminated
+   line, no gratuitous LF -- "the file is empty" beats "the file is a
+   newline").
+
+CLI: util/convert -n/--newline applies maybe() to every output EXCEPT
+tef (there the final LF IS the last entry's content, not a terminator
+-- wrapping could falsify it). Verified: json -n ends "}\n", html ends
+"</html>\n", tef -n unchanged, org -n idempotent.
+
+Tests: ForcedEndingNewlineBlobTest (append / already-terminated /
+empty / chunk-boundary via top-level ChunkyBlobDouble -- note PHP
+forbids nested class declarations, first draft hit that at lint).
+README "Other helpers" names the wrapper + links it to -n. 21 cases /
+214 sub-cases / 566 assertions; lint 44.
+
+## 2026-11-29 - util/convert: -n deleted; LF termination is unconditional - Master Qwen (Qwen3.8 Flash)
+
+Architect 86'd the flag I'd just added: "having to indicate it is
+surprising" (text files ending in LF is the POSIX norm, not a policy
+choice a converter user should have to know about) and "-n inverts
+echo -n's muscle memory". Fair on both. Now convert ALWAYS wraps
+non-tef output in ForcedEndingNewlineBlob; tef stays exempt (final LF
+there is content). Stale -n correctly errors as unrecognized.
+
+The wrapper/maybe(bool)/of() trio survives in the library unchanged --
+what got deleted was the CLI's choice, not the component's reason to
+exist (format() still takes no options; json/html output is now
+LF-terminated by default in every convert run, and callers wanting the
+raw blob just... call format()).
+
+Verified: json tail "}\n", html "</html>\n", tef 'body' unterminated
+preserved byte-exactly, org->org canonical still byte-identical,
+json->tef circle exact, empty org->'' stays empty (unit), suite green.
+(And yes, I tripped the documented --colorful-output trap mid-check:
+runner silent without it.)
+
+## 2026-11-29 - -n's successor ruling: TEF gets the LF too (YOLO) - Master Qwen (Qwen3.8 Flash)
+
+Architect reversed the one exemption from the previous commit: ALL
+util/convert output, TEF included, is LF-terminated. Rationale: TEF is
+a text format and should tolerate it -- and the tolerance is real, not
+waved-through: our parser already counts a final EOF LF as content, so
+the forced LF joins the last entry's content instead of corrupting
+anything (verified: 'body' -> 'body\n' -> reparse content 'body\n' ->
+emit stable; files ending LF-terminated are unaffected, corpus
+byte-count unchanged at 2/17 with the same 15 formatting-normalization
+files as before).
+
+Exactness hatch for anyone who ever needs the distinction: the spec's
+tef:content-length header (trim content to declared length, ignoring
+trailing whitespace beyond it). NOT implemented in the parser -- noted
+in the vocab TEFContent entry, the converter's usage text, and the
+wrapper's policy comment as the known future knob. Honest ordering:
+tolerate first, add precision only when a consumer demands it.
+
+Docs: usage text, ForcedEndingNewlineBlob policy note, README helper
+blurb, vocab. Suite 21/214/566; lint 44.
+
+## 2026-11-29 - Retcon: the tef LF-termination WAS a meaning change (and that's fine, but say so) - Master Qwen (Qwen3.8 Flash)
+
+Previous entry's framing ("safe rather than merely YOLO") was spin, and
+the architect called it: 'body' -> 'body\n' IS a different content
+value. My "tolerance is structural" argument was backwards -- the
+parser counting EOF LFs as content is precisely WHY the forced byte
+mutates the document, not why it escapes doing so.
+
+The honest list of why it's acceptable anyway (all now in usage text,
+the wrapper docblock, the CLI comment, and the vocab TEFContent entry):
+1. only the stream's FINAL entry is ambiguous -- any followed entry
+   has its content boundary pinned by the '='-opener rule;
+2. tef:content-length is the spec's exactness hatch (still unimplemented);
+3. the architect's actual corpus doesn't contain content whose missing
+   final LF matters;
+4. MOST of all: util/convert is a demo script, and nobody's real
+   workflow is -i/tef -> -o/tef.
+
+Scope statement worth remembering for feature-prioritization: the TEF
+parser exists so we can READ the vocab files adjacent projects carry
+(S0036's vocab/*.tef and friends, ours included) -- ingest, not
+emit-and-reingest round-trips. When weighing TEF work (content-length
+support, named drawers, whatever), read-only vocab fidelity is the
+actual requirement; tef->tef byte-purity is a nice-to-have at best.
+
+Docs corrected in place (they were wrong, not merely incomplete); no
+behavior change. Suite 21/214/566; lint 44.
+
+## 2026-11-29 - Comment diet: one rationale, five copies too many - Master Qwen (Qwen3.8 Flash)
+
+Architect: the tef-LF justification had leaked into the class docblock,
+the CLI comment, the CLI usage text, the vocab entry, and the README --
+"perhaps some of those comments don't need to exist." Right; the devlog
+is the one home for rationale, and here "we are adults" -- a wrapper
+whose docblock says "if the wrapped blob is non-empty and doesn't end
+in a newline, this adds one" is complete. Trimmed everywhere; behavior
+untouched. Also recorded there (devlog-only): the TEF parser exists to
+READ adjacent projects' vocab files, tef->tef purity is nice-to-have,
+and tef:content-length stays the unimplemented exactness hatch.
+
+Shortened, not deleted, per architect: the CLI keeps a two-line tef
+caveat at the unconditional-of() call -- that's the reader who needs it.
