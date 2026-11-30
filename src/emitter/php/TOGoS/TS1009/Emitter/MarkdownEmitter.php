@@ -240,9 +240,11 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 
 	private function __construct() {} // static-only
 
-	/** Control characters in url-carrying values are percent-encoded. */
+	/** Line-structure characters in urls are percent-encoded (the same
+	 *  characters that would otherwise end the block holding the link).
+	 *  Tabs stay raw: the angle-bracket destination form admits them. */
 	private static function encodeControlChars( $url ) {
-		return preg_replace_callback( '/[\x00-\x1f\x7f]/', function ( $mm ) {
+		return preg_replace_callback( '/[\x00\x0a\x0d]/', function ( $mm ) {
 			return rawurlencode( $mm[0] );
 		}, $url );
 	}

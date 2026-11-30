@@ -24,12 +24,17 @@ short-description: this project's term space
 
 =node-type tag:nuke24.net,2026-11:s46c15005:NodeType:Tainted
 short-description: wrapper marking un-vetted parse output
-Children: exactly one root node (Document or Fragment). Every parser
-(org, markdown, TEF, JSON import) returns a Tainted tree; the renderers
-(org/markdown/HTML/TEF emitters) refuse to emit trees containing one.
-The caller removes the wrapper with TOGoS_TS1009_Common_Taint::untaint()
-once it has applied whatever policy transforms it considers sufficient
-(e.g. TOGoS_TS1009_Transform_RefRewriting). Taint is thus a mandatory
+Children: parsers wrap exactly one root node (Document or Fragment).
+Every parser (org, markdown, TEF, JSON import) returns a Tainted tree;
+the renderers (org/markdown/HTML/TEF emitters) refuse any tree with a
+wrapper ANYWHERE in the node graph — including off-children keys such
+as Attr:affiliated lists (Common_NodeWalk is the single containment
+definition all such walks share). untaint() removes the wrapper; a
+malformed wrapper with zero or several children merges them into a
+Fragment (content is never dropped), and non-array children throw.
+The caller removes the wrapper once it has applied whatever policy
+transforms it considers sufficient (e.g.
+TOGoS_TS1009_Transform_RefRewriting). Taint is thus a mandatory
 checkpoint, not a security boundary: it cannot tell a vetted tree from
 an ignored flag, only force the decision to happen somewhere greppable.
 JSON export keeps the wrapper (storage round-trips stay tainted).

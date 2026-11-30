@@ -44,11 +44,11 @@ class TOGoS_TS1009_Parser_OrgTransform
 
 	/** @return array a copy of $tree with directives associated. */
 	public static function associate( array $tree ) {
-		if( TOGoS_TS1009_Common_Taint::isTainted( $tree ) && isset( $tree['children'][0] ) ) {
-			return [
-				'classRef' => TOGoS_TS1009_Common_NodeTypes::TAINTED,
-				'children' => [ self::associate( $tree['children'][0] ) ],
-			];
+		if( TOGoS_TS1009_Common_Taint::isTainted( $tree ) ) {
+			// unwrapOne's shape rules apply (single inner node, or a
+			// Fragment merge for malformed wrappers); no child is lost
+			$inner = TOGoS_TS1009_Common_Taint::unwrapOne( $tree );
+			return [ 'classRef' => TOGoS_TS1009_Common_NodeTypes::TAINTED, 'children' => [ self::associate( $inner ) ] ];
 		}
 		$tree = self::transformListOwner( $tree );
 		return $tree;

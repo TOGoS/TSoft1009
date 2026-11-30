@@ -33,9 +33,8 @@ class TOGoS_TS1009_Common_Diagnostics
 			$found[] = $node;
 			return;
 		}
-		foreach( $node as $key => $value ) {
-			if( !is_array( $value ) || $key === 'sourceLocation' || $key === 'xmlAttrs' ) continue;
-			foreach( $value as $v ) if( is_array( $v ) ) self::walk( $v, $found );
+		foreach( TOGoS_TS1009_Common_NodeWalk::childNodes( $node ) as $child ) {
+			self::walk( $child, $found );
 		}
 	}
 

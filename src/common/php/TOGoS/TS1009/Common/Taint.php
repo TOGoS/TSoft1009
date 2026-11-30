@@ -23,13 +23,28 @@ class TOGoS_TS1009_Common_Taint
 
 	/** @return array $tree with the (outermost) Tainted wrapper removed. */
 	public static function untaint( array $tree ) {
-		while( ( $tree['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::TAINTED ) {
-			$kids = $tree['children'] ?? [];
-			$tree = count( $kids ) === 1 ? $kids[0] : [
-				'classRef' => TOGoS_TS1009_Common_NodeTypes::FRAGMENT, 'children' => $kids,
-			];
-		}
+		while( self::isTainted( $tree ) ) $tree = self::unwrapOne( $tree );
 		return $tree;
+	}
+
+	/**
+	 * Remove exactly one wrapper layer. A malformed wrapper's children
+	 * are merged into a Fragment (keeping content is the model's
+	 * standing preference); non-array children are unrecoverable garbage
+	 * and throw.
+	 */
+	public static function unwrapOne( array $tree ) {
+		if( !self::isTainted( $tree ) ) return $tree;
+		if( !isset( $tree['children'] ) ) return [
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::FRAGMENT, 'children' => [],
+		];
+		if( !is_array( $tree['children'] ) ) {
+			throw new RuntimeException( 'Taint::unwrapOne: malformed Tainted wrapper, children must be an array' );
+		}
+		$kids = $tree['children'];
+		return count( $kids ) === 1 ? $kids[0] : [
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::FRAGMENT, 'children' => $kids,
+		];
 	}
 
 	/** @return bool whether $tree's root is the Tainted wrapper. */
@@ -38,17 +53,19 @@ class TOGoS_TS1009_Common_Taint
 	}
 
 	/**
-	 * @throws RuntimeException if a Tainted node appears anywhere in $tree
-	 * (renderers call this before touching content).
+	 * @throws RuntimeException if a Tainted node appears ANYWHERE in the
+	 * node graph reachable from $tree — including off-'children' keys
+	 * like Attr:affiliated lists, which renderers emit. Renderers call
+	 * this before touching content.
 	 */
 	public static function requireUntainted( array $tree, $who ) {
-		if( ( $tree['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::TAINTED ) {
+		if( self::isTainted( $tree ) ) {
 			throw new RuntimeException(
 				$who.': refusing to emit a tainted tree; declare it safe with '.
 				'TOGoS_TS1009_Common_Taint::untaint() (after any policy transforms)' );
 		}
-		foreach( $tree['children'] ?? [] as $child ) {
-			if( is_array( $child ) ) self::requireUntainted( $child, $who );
+		foreach( TOGoS_TS1009_Common_NodeWalk::childNodes( $tree ) as $child ) {
+			self::requireUntainted( $child, $who );
 		}
 	}
 }

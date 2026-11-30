@@ -21,6 +21,22 @@ class TOGoS_TS1009_Parser_OrgTransformTest extends TOGoS_SimplerTest_TestCase
 		}, $nodes );
 	}
 
+	public function testAssociateKeepsAllWrapperChildren() {
+		// pickle r9 M4: a (malformed) wrapper with 2+ children merges to a
+		// Fragment instead of losing siblings — same rule as Taint::untaint
+		$nt = 'tag:nuke24.net,2026-11:s46c15005:NodeType:';
+		$para = function ( $text ) use ( $nt ) {
+			return [ 'classRef' => $nt.'Paragraph', 'children' => [
+				[ 'classRef' => $nt.'Text', 'text' => $text ] ] ];
+		};
+		$out = TOGoS_TS1009_Parser_OrgTransform::associate( [
+			'classRef' => $nt.'Tainted', 'children' => [ $para( 'a' ), $para( 'b' ) ],
+		] );
+		$this->assertSame( $nt.'Tainted', $out['classRef'] );
+		$this->assertSame( $nt.'Fragment', $out['children'][0]['classRef'], 'merged, not truncated' );
+		$this->assertSame( 2, count( $out['children'][0]['children'] ) );
+	}
+
 	public function testAffiliatedNameAttachesToAdjacentTable() {
 		$tree = TOGoS_TS1009_Parser_OrgTransform::associate(
 			$this->parse( "#+NAME: t1\n| a |\n| 1 |\n" ) );

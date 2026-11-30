@@ -133,6 +133,20 @@ class TOGoS_TS1009_Emitter_HTMLEmitterTest extends TOGoS_SimplerTest_TestCase
 			'replacement keeps both: '.$html );
 	}
 
+	public function testUrlControlCharactersArePercentEncodedInAttributes() {
+		// WHATWG strips tab/LF/CR inside urls at any position, so a raw
+		// 'java<TAB>script:' href would resolve to javascript: in a
+		// browser; the percent form cannot (policy blocking itself is
+		// Transform_RefRewriting's job, not the emitter's)
+		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( [
+			'classRef' => self::T.'Document', 'children' => [
+				[ 'classRef' => self::T.'Paragraph', 'children' => [
+					[ 'classRef' => self::T.'Link', 'url' => "java\tscript:alert(1)", 'children' => [
+						[ 'classRef' => self::T.'Text', 'text' => 'x' ] ] ] ] ] ],
+		] );
+		$this->assertTrue( strpos( $html, '<a href="java%09script:alert(1)">x</a>' ) !== false, $html );
+	}
+
 	public function testTransformPipelineProducesSafeHtml() {
 		// the advertised end-to-end story: parse -> block -> untaint -> emit
 		$tree = TOGoS_TS1009_Transform_RefRewriting::blockScriptSchemes(

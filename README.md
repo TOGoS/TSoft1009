@@ -196,20 +196,26 @@ foreach( $tefDoc['children'] as $entry ) {
   `<div class="c15005-warning">` in HTML.
 - Parsers hand out **tainted** trees (`NodeType:Tainted` wrapper;
   Perl taint-mode idiom). The four renderers refuse tainted input with
-  a `RuntimeException` — including wrappers found anywhere in the tree
-  — so emitting un-vetted content is a loud error, not a silent
-  default. `TOGoS_TS1009_Common_Taint::untaint( $tree )` is how you
+  a `RuntimeException` — wrappers are detected anywhere in the node
+  graph, including off-`children` keys like affiliated runs (all
+  whole-tree walks share one containment definition,
+  `TOGoS_TS1009_Common_NodeWalk`) — so emitting un-vetted content is a
+  loud error, not a silent default.
+  `TOGoS_TS1009_Common_Taint::untaint( $tree )` is how you
   declare "I have run whatever policy transforms I consider
   sufficient"; `util/convert` does this implicitly (it is a dev tool).
   Taint is a mandatory checkpoint, not a sandbox.
 - URL safety is a tree decision, never a rendering surprise: emitters
-  serialize `Attr:url` verbatim (attribute-escaping only). The opt-in
+  serialize `Attr:url` verbatim except for percent-encoding characters
+  browsers ignore inside urls (HTML strips-equivalent: tab/LF/CR;
+  line-structure characters in org/markdown). The opt-in
   `TOGoS_TS1009_Transform_RefRewriting` edits refs — its shipped
-  `blockScriptSchemes()` policy drops executable-scheme urls
-  (`javascript:`, `vbscript:`, …) and parks them in `Attr:naughty`,
-  which HTML renders as `data-naughty-href`/`data-naughty-src`.
-  Schemes like `data:`, `id:`, `elisp:` stay live; custom policies
-  (proxying, restoring) ride the same walk.
+  `blockScriptSchemes()` policy resolves schemes the way browsers do
+  (interior tab/LF/CR invisible, leading whitespace trimmed) and drops
+  executable-scheme urls (`javascript:`, `vbscript:`, …) into
+  `Attr:naughty`, which HTML renders as `data-naughty-href`/
+  `data-naughty-src`. Schemes like `data:`, `id:`, `elisp:` stay live;
+  custom policies (proxying, restoring) ride the same walk.
 
 ## Errors
 
@@ -263,6 +269,11 @@ on purpose, so the API keeps one obvious way per thing:
 
     util/convert notes.org -o/html out.html -o/md -
     util/convert --help
+
+It untaints implicitly (it is a dev tool) but applies no policy by
+default; `--block-script-schemes` opts into the shipped ref-rewriting
+policy, and a stderr note points out live script-scheme urls when html
+output would otherwise carry them.
 
 `AGENT-DEVLOG.md` carries the running agent notes: decisions, traps,
 and review history.

@@ -30,7 +30,10 @@ class TOGoS_TS1009_Transform_RefRewritingTest extends TOGoS_SimplerTest_TestCase
 	}
 
 	public function testDefaultPolicyEvasionsAndIdempotence() {
-		$urls = [ 'JaVaScRiPt:alert(1)', " javascript:x", "\tvbscript:x", 'livescript:x', 'mocha:x' ];
+		$urls = [ 'JaVaScRiPt:alert(1)', " javascript:x", "\tvbscript:x", 'livescript:x', 'mocha:x',
+			"java\tscript:alert(1)", "java\nscript:x", "java\rscript:x", "java\tscript\t:x" ];
+		// pickle r9 H2: WHATWG url parsing ignores tab/LF/CR at ANY
+		// position, so the classic internal-tab trick must not pass
 		foreach( $urls as $u ) {
 			$blocked = TOGoS_TS1009_Transform_RefRewriting::blockScriptSchemes(
 				$this->para( [ 'classRef' => self::T.'Link', 'url' => $u, 'children' => [] ] ) );
@@ -46,6 +49,25 @@ class TOGoS_TS1009_Transform_RefRewritingTest extends TOGoS_SimplerTest_TestCase
 		$kept = TOGoS_TS1009_Transform_RefRewriting::blockScriptSchemes(
 			$this->para( [ 'classRef' => self::T.'Link', 'url' => 'images/pic.png', 'children' => [] ] ) );
 		$this->assertSame( 'images/pic.png', $kept['children'][0]['children'][0]['url'] );
+	}
+
+	public function testLiveUrlWinsTheParkSlot() {
+		// a smuggled pre-set naughty must not disable blocking of a live
+		// executable url (JSON transport can set both keys)
+		$blocked = TOGoS_TS1009_Transform_RefRewriting::blockScriptSchemes(
+			$this->para( [ 'classRef' => self::T.'Link', 'url' => 'javascript:alert(1)', 'naughty' => 'whatever', 'children' => [] ] ) );
+		$link = $blocked['children'][0]['children'][0];
+		$this->assertFalse( array_key_exists( 'url', $link ), 'live js url blocked despite pre-set naughty' );
+		$this->assertSame( 'javascript:alert(1)', $link['naughty'], 'park slot overwritten with the blocked url' );
+	}
+
+	public function testPolicyWritebackValidated() {
+		$boom = false;
+		try { TOGoS_TS1009_Transform_RefRewriting::rewrite(
+			$this->para( [ 'classRef' => self::T.'Link', 'url' => 'u', 'children' => [] ] ),
+			function ( $ref ) { return [ 'type' => $ref['type'], 'actual' => [ 'not', 'a', 'string' ] ]; } );
+		} catch( RuntimeException $e ) { $boom = strpos( $e->getMessage(), 'non-string' ) !== false; }
+		$this->assertTrue( $boom, 'garbage policy return throws at the seam, not Array-to-string at emit' );
 	}
 
 	public function testCallbackSeesTypeAndCanGoBothWays() {

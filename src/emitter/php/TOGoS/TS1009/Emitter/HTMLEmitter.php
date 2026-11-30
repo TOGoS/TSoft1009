@@ -218,15 +218,26 @@ class TOGoS_TS1009_Emitter_HTMLEmitter
 	/**
 	 * Ref targets render verbatim (attribute-escaped only) — the emitter
 	 * holds no url scheme policy; TOGoS_TS1009_Transform_RefRewriting
-	 * edits the tree before it gets here. A node with no url renders
-	 * without the target attribute; a displaced Attr:naughty becomes
-	 * data-naughty-href/data-naughty-src.
+	 * edits the tree before it gets here. Control characters are
+	 * percent-encoded (browsers ignore tab/LF/CR inside urls, so a raw
+	 * one would let 'java\tscript' resolve; %09 cannot). A node with no
+	 * url renders without the target attribute; a displaced
+	 * Attr:naughty becomes data-naughty-href/data-naughty-src.
 	 */
 	private static function refAttributes( array $child, $kind ) {
 		$out = '';
-		if( isset( $child['url'] ) ) $out .= ' '.$kind.'="'.self::escape( $child['url'] ).'"';
-		if( isset( $child['naughty'] ) ) $out .= ' data-naughty-'.$kind.'="'.self::escape( $child['naughty'] ).'"';
+		if( isset( $child['url'] ) ) $out .= ' '.$kind.'="'.self::escape( self::encodeControlChars( $child['url'] ) ).'"';
+		if( isset( $child['naughty'] ) ) $out .= ' data-naughty-'.$kind.'="'.self::escape( self::encodeControlChars( $child['naughty'] ) ).'"';
 		return $out;
+	}
+
+	/** WHATWG url parsing strips tab/LF/CR at any position, so raw ones
+	 *  would make an invisible difference between source and resolved
+	 *  url; they (and NUL) are percent-encoded in destinations. */
+	private static function encodeControlChars( $url ) {
+		return preg_replace_callback( '/[\x00\x09\x0a\x0d]/', function ( $mm ) {
+			return rawurlencode( $mm[0] );
+		}, $url );
 	}
 
 	private static function escape( $text ) {

@@ -9,7 +9,7 @@ class TOGoS_TS1009_Common_TaintTest extends TOGoS_SimplerTest_TestCase
 {
 	public function testParsersReturnTaintedTrees() {
 		$parsers = [
-			[ 'TOGoS_TS1009_Parser_OrgParser', 'hi\n', 'a.org' ],
+			[ 'TOGoS_TS1009_Parser_OrgParser', "hi\n", 'a.org' ],
 			[ 'TOGoS_TS1009_Parser_MarkdownParser', "hi\n", 'a.md' ],
 			[ 'TOGoS_TS1009_Parser_TEFParser', "=entry id\n", 'a.tef' ],
 		];
@@ -61,6 +61,46 @@ class TOGoS_TS1009_Common_TaintTest extends TOGoS_SimplerTest_TestCase
 		try { TOGoS_TS1009_Emitter_MarkdownEmitter::format( $tree ); }
 		catch( RuntimeException $e ) { $threw = true; }
 		$this->assertTrue( $threw, 'a wrapper anywhere in the tree blocks rendering' );
+	}
+
+	public function testWrapperHiddenInAffiliatedListAlsoRefused() {
+		// pickle r9 H1: renderers emit off-'children' node lists, so the
+		// refusal scan must cover them too (single shared NodeWalk)
+		$tree = [ 'classRef' => TOGoS_TS1009_Common_NodeTypes::DOCUMENT, 'children' => [
+			[ 'classRef' => TOGoS_TS1009_Common_NodeTypes::PARAGRAPH,
+				'children' => [ [ 'classRef' => TOGoS_TS1009_Common_NodeTypes::TEXT, 'text' => 'x' ] ],
+				'affiliated' => [ [ 'classRef' => TOGoS_TS1009_Common_NodeTypes::TAINTED, 'children' => [
+					[ 'classRef' => TOGoS_TS1009_Common_NodeTypes::ORG_DIRECTIVE, 'keyword' => 'NAME', 'value' => 'hidden' ],
+				] ] ],
+			],
+		] ];
+		foreach( [ 'OrgEmitter', 'MarkdownEmitter', 'HTMLEmitter' ] as $class ) {
+			$full = 'TOGoS_TS1009_Emitter_'.$class;
+			$threw = false;
+			try { $full::format( $tree ); }
+			catch( RuntimeException $e ) { $threw = strpos( $e->getMessage(), 'tainted' ) !== false; }
+			$this->assertTrue( $threw, $class.' must refuse wrappers in affiliated runs' );
+		}
+	}
+
+	public function testMalformedWrappersMergeNotForge() {
+		$kids = [
+			[ 'classRef' => TOGoS_TS1009_Common_NodeTypes::PARAGRAPH, 'children' => [] ],
+			[ 'classRef' => TOGoS_TS1009_Common_NodeTypes::PARAGRAPH, 'children' => [] ],
+		];
+		$two = TOGoS_TS1009_Common_Taint::untaint( [
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::TAINTED, 'children' => $kids,
+		] );
+		$this->assertSame( TOGoS_TS1009_Common_NodeTypes::FRAGMENT, $two['classRef'], '0/2+ children merge' );
+		$this->assertSame( 2, count( $two['children'] ), 'no child lost' );
+		$zero = TOGoS_TS1009_Common_Taint::untaint( [ 'classRef' => TOGoS_TS1009_Common_NodeTypes::TAINTED ] );
+		$this->assertSame( TOGoS_TS1009_Common_NodeTypes::FRAGMENT, $zero['classRef'] );
+		$this->assertSame( [], $zero['children'] );
+		$garbage = [ 'classRef' => TOGoS_TS1009_Common_NodeTypes::TAINTED, 'children' => 'not-a-list' ];
+		$threw = false;
+		try { TOGoS_TS1009_Common_Taint::untaint( $garbage ); }
+		catch( RuntimeException $e ) { $threw = true; }
+		$this->assertTrue( $threw, 'non-array children throw, not TypeError' );
 	}
 
 	public function testJsonTransportPreservesTaint() {

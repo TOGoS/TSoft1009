@@ -1277,3 +1277,50 @@ bullet replaced by the tree-decision story; guarantees carry the taint
 bullet from the previous commit. util/convert deliberately does NOT
 offer a --block flag yet: it's a dev tool, and the CLI surface should
 grow from real demand (C15004 is the consumer that cares).
+
+## 2026-11-30 - Pickle round 9: shared walker closes the taint hole; browser-true schemes - Master Qwen (Qwen3.8 Flash)
+
+Both HIGHs reproduced verbatim before fixing (house rule).
+
+H1: taint refusal walked only 'children' while renderers emit
+affiliated/affiliatedAfter lists -- a wrapper smuggled in via the
+"blessed" JSON pipeline sailed through all three renderers, mangled.
+Root cause named by pickle: new code special-cased SHAPES instead of
+deriving behavior from one definition of containment. Fix: new
+TOGoS_TS1009_Common_NodeWalk (isNode = array with string classRef;
+childNodes = every node or node-list under any key except
+sourceLocation/xmlAttrs -- the old Diagnostics skip-list carried
+over). Taint::requireUntainted, Diagnostics::walk, and
+RefRewriting::rewrite all now share it.
+
+H2: schemeOf stripped only LEADING whitespace, but WHATWG url parsing
+ignores tab/LF/CR at ANY position -- 'java\tscript:' sailed past the
+shipped policy (and my own test list had bragged "case/leading-
+whitespace covered", accurate-to-a-fault). Fixed in layers: schemeOf
+removes tab/LF/CR anywhere before matching; HTMLEmitter percent-
+encodes the WHATWG-stripped set (+NUL) in destinations so raw
+invisible-in-url chars never reach an href; OrgEmitter/MarkdownEmitter
+encode ONLY \n\r/NUL -- a tab is legal inside an org path and md's
+angle-bracket destination carries it; percent-encoding tabs there
+would have broken org byte-fidelity over a perfectly valid source.
+(That narrowing was my own catch while fixing -- the original M3
+over-encoded.)
+
+M3: live url always wins the park slot (a pre-set naughty no longer
+disables blocking -- JSON can forge both keys; idempotence survives
+because blocked nodes have no url). M4: associate() on a malformed
+multi-child wrapper now merges via Taint::unwrapOne (the single unwrap
+rule; untaint loops it) instead of dropping siblings; non-array
+children throw a named error instead of a TypeError. M5: the Fragment
+-merge fallback is documented in vocab + pinned by tests. L1: policy
+write-back rejects non-string actual/naughty at the seam. L2: 'type'
+is informational (docblock says so). L3: architect lore removed from
+RefRewriting comments (devlog holds it).
+
+Also acted on pickle's convert opinion despite my earlier "grow from
+demand" note being cited against it: --block-script-schemes flag (one
+if, opt-in -- a silent default WOULD re-add magic) plus a stderr
+diagnostic counting live script-scheme urls in html output. The demo
+surface should not train users on live-JS output.
+
+23/253/699; lint 49; TEF 17/17, big-org fixpoint, big-md stability Y.

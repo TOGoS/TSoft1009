@@ -53,6 +53,10 @@ usage: $me [options] [input-file]
                         the extension (use '-i/<format> -' for stdin)
   formats:              org, md|markdown, html, tef, json
                         (json = lossless tree transport)
+  --block-script-schemes
+                        run Transform_RefRewriting::blockScriptSchemes()
+                        before output (moves javascript:/etc. url targets
+                        to data-naughty-* in html output)
   -h, --help            this text
 
 Exactly one input is required (flag or bare, never both, never none).
@@ -79,6 +83,7 @@ $args = array_slice( $argv, 1 );
 $inputFormat = null;
 $inputPath = null;
 $outputs = [];
+$blockSchemes = false;
 
 $operand = function ( &$i ) use ( $args ) { // the option's file argument
 	$next = $args[$i + 1] ?? null;
@@ -92,6 +97,7 @@ $operand = function ( &$i ) use ( $args ) { // the option's file argument
 for( $i = 0; $i < count( $args ); $i++ ) {
 	$a = $args[$i];
 	if( $a === '-h' || $a === '--help' ) usage();
+	elseif( $a === '--block-script-schemes' ) $blockSchemes = true;
 	elseif( $a !== '-' && strlen( $a ) > 1 && $a[0] === '-' ) {
 		if( preg_match( '/^-i\/(.+)$/', $a, $m ) ) {
 			$fmt = canon( $m[1] );
@@ -165,7 +171,24 @@ switch( $inputFormat ) {
 // convert is a developer tool: it untaints implicitly. Library users
 // decide their own safety policy (see TOGoS_TS1009_Transform_RefRewriting)
 // and declare the tree safe with TOGoS_TS1009_Common_Taint::untaint().
+if( $blockSchemes ) $tree = TOGoS_TS1009_Transform_RefRewriting::blockScriptSchemes( $tree );
 $tree = TOGoS_TS1009_Common_Taint::untaint( $tree );
+
+// diagnostics, not policy: warn (never rewrite) when html output will
+// carry urls a browser can execute
+$hasHtml = false;
+foreach( $outputs as $o ) if( $o[0] === 'html' ) $hasHtml = true;
+if( $hasHtml && !$blockSchemes ) {
+	$live = 0;
+	$scan = function ( array $node ) use ( &$scan, &$live ) {
+		$cr = $node['classRef'] ?? '';
+		if( ( $cr === TOGoS_TS1009_Common_NodeTypes::LINK || $cr === TOGoS_TS1009_Common_NodeTypes::IMAGE )
+			&& isset( $node['url'] ) && TOGoS_TS1009_Transform_RefRewriting::isScriptSchemeUrl( $node['url'] ) ) $live++;
+		foreach( TOGoS_TS1009_Common_NodeWalk::childNodes( $node ) as $child ) $scan( $child );
+	};
+	$scan( $tree );
+	if( $live > 0 ) fwrite( STDERR, "convert: $live script-scheme url(s) will stay live in html output; use --block-script-schemes\n" );
+}
 
 // --- diagnostics (stderr only) ---
 
