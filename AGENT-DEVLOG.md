@@ -905,3 +905,38 @@ not the typist.
 
 Battery: slash-form byte-identical org->org, stdin, multi -o, json
 transport circle, zero-output notice, slash-less rejection. Lint 42.
+
+## 2026-11-29 - ForcedEndingNewlineBlob: component in library, policy at call sites - Master Qwen (Qwen3.8 Flash)
+
+Architect question (does the JSON blob end with a newline?) revealed a
+real gap: json and html format() output are LF-less at the tail (org/md/
+tef are LF-terminated). Architect's design, then refined twice mid-
+implementation:
+
+1. Wrapper blob, NOT format() options. Initial sketch had
+   format($tree, array $options) with 'forceTrailingNewline'; architect
+   vetoed the clutter -- "let the script add that wrapper for now." No
+   format() signature took an options parameter (verified: all five
+   still take only the tree). The library ships the component; the
+   call site owns the policy. maybe( $blob, bool ) takes a plain
+   boolean -- options arrays are a format()-era artifact, dead on
+   arrival.
+
+2. Null sentinels: I worried about writeTo end-of-stream signaling;
+   architect: blobs don't care -- writeTo drives the other writeTo
+   synchronously, so check AFTER it returns. Implementation matches:
+   forward chunks while remembering the last byte, append "\n" after
+   the inner call if needed; empty inner emits nothing (no unterminated
+   line, no gratuitous LF -- "the file is empty" beats "the file is a
+   newline").
+
+CLI: util/convert -n/--newline applies maybe() to every output EXCEPT
+tef (there the final LF IS the last entry's content, not a terminator
+-- wrapping could falsify it). Verified: json -n ends "}\n", html ends
+"</html>\n", tef -n unchanged, org -n idempotent.
+
+Tests: ForcedEndingNewlineBlobTest (append / already-terminated /
+empty / chunk-boundary via top-level ChunkyBlobDouble -- note PHP
+forbids nested class declarations, first draft hit that at lint).
+README "Other helpers" names the wrapper + links it to -n. 21 cases /
+214 sub-cases / 566 assertions; lint 44.

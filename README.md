@@ -108,7 +108,10 @@ $report   = TOGoS_TS1009_Common_Diagnostics::summarize( $warnings );  // string,
 
 Other helpers: `TOGoS_TS1009_Common_NodeTypes` (classRefs, flavors,
 `isInline()`); `TOGoS_TS1009_Common_SourceLocation` (`toString` /
-`fromString`, the TOGETLTSV location grammar).
+`fromString`, the TOGETLTSV location grammar);
+`TOGoS_TS1009_Common_ForcedEndingNewlineBlob` (`maybe( $blob, $force )` —
+policy for "output must end in an LF" belongs to call sites, not the
+`format()` functions; see `util/convert -n`).
 
 **Composition** is the caller's one-liner, not a wrapper the library
 hides — the model tree is the hub and JSON is its lossless transport
