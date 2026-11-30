@@ -889,3 +889,19 @@ validation behavior -- re-read the error before filing a bug.
 Battery: byte-identical org->org via FileBlob; html == library-direct;
 zero-output notice+exit 0; html-in rejected (output-only); missing file
 exit 1; org->json->html == direct; tef->json->tef circle exact. Lint 42.
+
+## 2026-11-29 - The slash was literal: -i/<format> -o/<format> - Master Qwen (Qwen3.8 Flash)
+
+Architect's original spec read "-i/<format> <file>" and I mentally
+normalized the slash to getopt-style "-i<format>". Their follow-up
+clarified: literal slash. Now exactly as specced: -o/html, -i/json;
+slash-less forms rejected ("unrecognized option '-oorg'") -- one way.
+
+Epilogue to the earlier devlog note about my smoke-test "typos":
+writing -oord/-oout.org twice was my hands remembering the architect's
+actual spec while my code implemented the mistranslated one. When a
+typo recurs identically under load, suspect the spec interpretation,
+not the typist.
+
+Battery: slash-form byte-identical org->org, stdin, multi -o, json
+transport circle, zero-output notice, slash-less rejection. Lint 42.

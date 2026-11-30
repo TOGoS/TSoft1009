@@ -216,7 +216,7 @@ Pre-1.0: minor releases may rename classes or vocabulary terms;
 `util/convert` is a demo CLI over the same surface — outside the library
 on purpose, so the API keeps one obvious way per thing:
 
-    util/convert notes.org -ohtml out.html -omd -
+    util/convert notes.org -o/html out.html -o/md -
     util/convert --help
 
 `AGENT-DEVLOG.md` carries the running agent notes: decisions, traps,

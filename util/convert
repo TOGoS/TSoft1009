@@ -4,6 +4,12 @@
 /**
  * convert -- demo CLI for the tsoft1009 format surface.
  *
+ * Usage:
+ *   convert [options] [input-file]
+ *     -i/<format> <file|->   explicit input format
+ *     -o/<format> <path|->   output, repeatable
+ *     bare argument          input path, format guessed from extension
+ *
  * Lives in util/, outside the autoloaded library on purpose: the library
  * keeps exactly one obvious way to do each thing, while the shell still
  * gets a toy built from those same primitives (parse + format; the org
@@ -41,10 +47,10 @@ function usage() {
 	fwrite( STDOUT, <<<EOT
 usage: $me [options] [input-file]
 
-  -i<format> <file|->   input of an explicit format ('-' = stdin)
-  -o<format> <path|->   output; repeatable ('-' = stdout)
+  -i/<format> <file|->  input of an explicit format ('-' = stdin)
+  -o/<format> <path|->  output; repeatable ('-' = stdout)
   [input-file]          bare argument is the input; format guessed from
-                        the extension (use '-i<format> -' for stdin)
+                        the extension (use '-i/<format> -' for stdin)
   formats:              org, md|markdown, html, tef, json
                         (json = lossless tree transport)
   -h, --help            this text
@@ -58,10 +64,10 @@ tef->org and org->tef produce empty output (with a stderr notice),
 but tef->json and json->tef are useful structural dumps.
 
 examples:
-  $me notes.org -ohtml out.html
-  $me notes.tef -ojson - | jq .
-  $me -ijson tree.json -ohtml preview.html -omd -
-  $me -iorg - -oorg cleaned.org < messy.org
+  $me notes.org -o/html out.html
+  $me notes.tef -o/json - | jq .
+  $me -i/json tree.json -o/html preview.html -o/md -
+  $me -i/org - -o/org cleaned.org < messy.org
 
 EOT);
 	exit( 0 );
@@ -87,13 +93,13 @@ for( $i = 0; $i < count( $args ); $i++ ) {
 	$a = $args[$i];
 	if( $a === '-h' || $a === '--help' ) usage();
 	elseif( $a !== '-' && strlen( $a ) > 1 && $a[0] === '-' ) {
-		if( preg_match( '/^-i(.+)$/', $a, $m ) ) {
+		if( preg_match( '/^-i\/(.+)$/', $a, $m ) ) {
 			$fmt = canon( $m[1] );
 			if( $fmt === null ) fail( "unknown input format '{$m[1]}'" );
 			if( $inputFormat !== null || $inputPath !== null ) fail( 'exactly one input may be given' );
 			$inputFormat = $fmt;
 			$inputPath = $operand( $i );
-		} elseif( preg_match( '/^-o(.+)$/', $a, $m ) ) {
+		} elseif( preg_match( '/^-o\/(.+)$/', $a, $m ) ) {
 			$fmt = canon( $m[1] );
 			if( $fmt === null ) fail( "unknown output format '{$m[1]}'" );
 			$outputs[] = [ $fmt, $operand( $i ) ];
