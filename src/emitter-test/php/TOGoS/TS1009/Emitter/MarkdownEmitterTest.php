@@ -140,6 +140,27 @@ class TOGoS_TS1009_Emitter_MarkdownEmitterTest extends TOGoS_SimplerTest_TestCas
 			TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_MarkdownParser::parse( $m2, 'u.md' ) ) ) );
 	}
 
+	public function testParkedLinksReflectInEveryLinkRenderingFormat() {
+		// --deactivate is a tree edit, never format-conditional: a url-less
+		// Link must read as deactivated in md and org alike (json keeps the
+		// park -- pinned in the transform suite; tef has no link nodes)
+		$type = 'tag:nuke24.net,2026-11:s46c15005:NodeType:';
+		$tree = [ 'classRef' => $type.'Document', 'children' => [
+			[ 'classRef' => $type.'Paragraph', 'children' => [
+				[ 'classRef' => $type.'Link', 'children' => [
+					[ 'classRef' => $type.'Text', 'text' => 'click' ] ] ],
+			] ],
+		] ];
+		$md = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( $tree );
+		$this->assertSame( "[click]()\n", $md );
+		$this->assertSame( $md, (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format(
+			TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_MarkdownParser::parse( $md, 'p.md' ) ) ), 'md-stable' );
+		$org = (string)TOGoS_TS1009_Emitter_OrgEmitter::format( $tree );
+		$this->assertSame( "[[][click]]\n", $org, 'url omitted, label kept' );
+		$this->assertSame( $org, (string)TOGoS_TS1009_Emitter_OrgEmitter::format(
+			TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( $org, 'p.org' ) ) ), 'org re-parses as text, stays put' );
+	}
+
 	public function testControlCharactersCannotBreakOutOfInlineSpans() {
 		// reachable only via hand-built trees (JSON transport): a newline
 		// in a url percent-encodes, in a label folds -- neither may end

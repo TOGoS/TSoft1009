@@ -1350,3 +1350,30 @@ parked value is what makes the transform's behavior a function of the
 url, not of who wrote the key. Amended the r9 entry's wording (local,
 unpushed). 'forged' stays only where it means "parser must not conjure
 links/markup from invalid syntax" -- those test strings are accurate.
+
+## 2026-11-30 - Deactivation is never format-conditional; node-vs-text boundary - Master Qwen (Qwen3.8 Flash)
+
+Architect flagged my phrase "or ignore it entirely" -- right catch: it
+described only the html-only MANDATE, but read as if the flag could be
+ignored. It cannot be: blockScriptSchemes runs on the tree before
+format selection, so every format reflects it (json keeps the park,
+org/md drop the url). Pinned by
+testParkedLinksReflectInEveryLinkRenderingFormat (md `[click]()` +
+org `[[][click]]`, both emission-stable through reparse -- the md
+empty-destination form explicitly accepted by the architect).
+
+Boundary worth knowing (stated, not hidden): the walk edits NODES.
+Links living as org MARKUP INSIDE opaque text -- TEFContent bodies,
+CodeBlock/verbatim spans -- are data, not structure; a tef->tef
+conversion with --deactivate leaves them in the content bytes by
+design (same reason code blocks are never re-rendered). Reaching into
+content text would mean parse-and-re-emit per body, which breaks the
+verbatim-content doctrine; if the architect ever wants a
+"descend-into-bodies" policy variant, that is a different transform
+composition (TEF parse -> per-content RefRewriting -> emit), which
+the current pieces already allow the caller to write.
+
+My own new test tripped the taint refusal on its reparse step (parse
+returns tainted; format demands untainted) -- the forcing function
+bit the author within minutes of landing, which is honestly the
+strongest usability review the taint handshake could ask for.
