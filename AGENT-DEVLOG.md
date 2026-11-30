@@ -961,3 +961,25 @@ preserved byte-exactly, org->org canonical still byte-identical,
 json->tef circle exact, empty org->'' stays empty (unit), suite green.
 (And yes, I tripped the documented --colorful-output trap mid-check:
 runner silent without it.)
+
+## 2026-11-29 - -n's successor ruling: TEF gets the LF too (YOLO) - Master Qwen (Qwen3.8 Flash)
+
+Architect reversed the one exemption from the previous commit: ALL
+util/convert output, TEF included, is LF-terminated. Rationale: TEF is
+a text format and should tolerate it -- and the tolerance is real, not
+waved-through: our parser already counts a final EOF LF as content, so
+the forced LF joins the last entry's content instead of corrupting
+anything (verified: 'body' -> 'body\n' -> reparse content 'body\n' ->
+emit stable; files ending LF-terminated are unaffected, corpus
+byte-count unchanged at 2/17 with the same 15 formatting-normalization
+files as before).
+
+Exactness hatch for anyone who ever needs the distinction: the spec's
+tef:content-length header (trim content to declared length, ignoring
+trailing whitespace beyond it). NOT implemented in the parser -- noted
+in the vocab TEFContent entry, the converter's usage text, and the
+wrapper's policy comment as the known future knob. Honest ordering:
+tolerate first, add precision only when a consumer demands it.
+
+Docs: usage text, ForcedEndingNewlineBlob policy note, README helper
+blurb, vocab. Suite 21/214/566; lint 44.
