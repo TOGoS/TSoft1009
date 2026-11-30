@@ -15,9 +15,10 @@
  * Policy note: the library's format() functions deliberately do NOT
  * take this as an option -- whether output should end with an LF
  * depends on context (file vs pipe, format semantics). Wrap at the
- * call site; util/convert applies it to ALL output, TEF included: a
- * text format should tolerate a trailing LF (there it joins the last
- * entry's content; tef:content-length is the spec's exactness hatch).
+ * call site; util/convert applies it to ALL output including TEF,
+ * acknowledging that for TEF that appends one LF to the final
+ * entry's content value when it was unterminated (accepted for a
+ * demo tool; tef:content-length is the spec's exactness hatch).
  */
 class TOGoS_TS1009_Common_ForcedEndingNewlineBlob implements Nife_Blob
 {

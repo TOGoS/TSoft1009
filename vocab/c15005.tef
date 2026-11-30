@@ -208,11 +208,15 @@ of the text; a final LF at EOF IS. An empty content region produces no
 node at all -- TEF is a data language, so irregular FORMATTING (a
 missing separator blank, demoted content) normalizes at emit rather
 than being reproduced byte-for-byte; Warning nodes mark what was
-irregular, one-shot. A writer that LF-terminates its files (like
-util/convert) therefore just extends the last entry's content by one
-LF -- tolerated, since TEF is a text format; consumers needing
-byte-exact content can use the spec's tef:content-length header to
-trim (not honored by the parser yet).
+irregular, one-shot. An LF-terminating writer (util/convert does this
+to all output) APPENDS one LF to the final entry's content when it
+was unterminated -- a real value change, not a no-op; it is accepted
+because only the stream's last entry is ambiguous (entries followed
+by a '=' opener have boundary-pinned content), because real content
+rarely lacks its final LF, and because the parser's primary consumer
+is read-only vocab ingesting, not tef->tef round-tripping. Exactness
+is available via the spec's tef:content-length header (not honored
+by the parser yet).
 
 =node-type tag:nuke24.net,2026-11:s46c15005:NodeType:OrgLiteral
 short-description: unparsed '#+BEGIN_X … #+END_X' block, verbatim

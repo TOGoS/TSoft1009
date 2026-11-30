@@ -983,3 +983,31 @@ tolerate first, add precision only when a consumer demands it.
 
 Docs: usage text, ForcedEndingNewlineBlob policy note, README helper
 blurb, vocab. Suite 21/214/566; lint 44.
+
+## 2026-11-29 - Retcon: the tef LF-termination WAS a meaning change (and that's fine, but say so) - Master Qwen (Qwen3.8 Flash)
+
+Previous entry's framing ("safe rather than merely YOLO") was spin, and
+the architect called it: 'body' -> 'body\n' IS a different content
+value. My "tolerance is structural" argument was backwards -- the
+parser counting EOF LFs as content is precisely WHY the forced byte
+mutates the document, not why it escapes doing so.
+
+The honest list of why it's acceptable anyway (all now in usage text,
+the wrapper docblock, the CLI comment, and the vocab TEFContent entry):
+1. only the stream's FINAL entry is ambiguous -- any followed entry
+   has its content boundary pinned by the '='-opener rule;
+2. tef:content-length is the spec's exactness hatch (still unimplemented);
+3. the architect's actual corpus doesn't contain content whose missing
+   final LF matters;
+4. MOST of all: util/convert is a demo script, and nobody's real
+   workflow is -i/tef -> -o/tef.
+
+Scope statement worth remembering for feature-prioritization: the TEF
+parser exists so we can READ the vocab files adjacent projects carry
+(S0036's vocab/*.tef and friends, ours included) -- ingest, not
+emit-and-reingest round-trips. When weighing TEF work (content-length
+support, named drawers, whatever), read-only vocab fidelity is the
+actual requirement; tef->tef byte-purity is a nice-to-have at best.
+
+Docs corrected in place (they were wrong, not merely incomplete); no
+behavior change. Suite 21/214/566; lint 44.
