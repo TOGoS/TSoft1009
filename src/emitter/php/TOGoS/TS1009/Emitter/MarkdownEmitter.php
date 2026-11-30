@@ -43,9 +43,11 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 	}
 
 	/** '#+KEY: value' -> plain text "KEY: value" (no sigil; keyword
-	 *  verbatim so TBLNAME-vs-NAME spelling survives as data). */
+	 *  verbatim so TBLNAME-vs-NAME spelling survives as data). Values
+	 *  are single-line prose: newlines fold to spaces. */
 	private static function directiveProse( array $node ) {
-		return ( $node['keyword'] ?? '' ).( ( $node['value'] ?? '' ) !== '' ? ': '.$node['value'] : '' );
+		$value = self::foldNewlines( $node['value'] ?? '' );
+		return ( $node['keyword'] ?? '' ).( $value !== '' ? ': '.$value : '' );
 	}
 
 	/** Metadata -> prose: drawer entries fold into one "Properties:
@@ -58,7 +60,7 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 			if( $cr === TOGoS_TS1009_Common_NodeTypes::ORG_DIRECTIVE ) {
 				$entries[] = self::directiveProse( $c );
 			} elseif( $cr === TOGoS_TS1009_Common_NodeTypes::PROPERTY ) {
-				$v = $c['value'] ?? '';
+				$v = self::foldNewlines( $c['value'] ?? '' );
 				$entries[] = $v === '' ? ( $c['key'] ?? '' ) : ( $c['key'] ?? '' ).': '.$v;
 			}
 		}
@@ -207,7 +209,10 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 		if( $classRef === TOGoS_TS1009_Common_NodeTypes::TEXT ) return $child['text'] ?? '';
 		if( $classRef === TOGoS_TS1009_Common_NodeTypes::LINE_BREAK ) return "\\\n";
 		$body = self::inline( $child );
-		$url = $child['url'] ?? '';
+		// control characters cannot sit inside one inline span: they are
+		// percent-encoded in destinations and folded to spaces in labels
+		$url = self::encodeControlChars( $child['url'] ?? '' );
+		$body = self::foldNewlines( $body );
 		// destination escaping for stable markdown: spaces/tabs or a
 		// literal '>' force the angle-bracket form (CommonMark's only
 		// legal way to carry spaces in a destination); otherwise parens,
@@ -218,14 +223,14 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 		} else {
 			$uo = preg_replace( '/([\\\\()<>"])/', '\\\\$1', $url );
 		}
-		$bo = preg_replace( '/([\\\\\\[\\]])/', '\\\\$1', $body );
+		$bo = preg_replace( '/([\\\\[\]])/', '\\\\$1', $body );
 		if( $classRef === TOGoS_TS1009_Common_NodeTypes::LINK ) return '['.$bo.']('.$uo.')';
 		if( $classRef === TOGoS_TS1009_Common_NodeTypes::IMAGE ) return '!['.$bo.']('.$uo.')';
 		if( $body === '' ) return '';
 		switch( $classRef ) {
 			case TOGoS_TS1009_Common_NodeTypes::STRONG: return '**'.$body.'**';
 			case TOGoS_TS1009_Common_NodeTypes::EMPHASIS: return '*'.$body.'*';
-			case TOGoS_TS1009_Common_NodeTypes::UNDERLINE: return '*'.$body.'*'; // markdown has no underline; '_' would re-parse as emphasis anyway (CommonMark), so degrade immediately -- an emitted '_' spelling would break emission-stability on the first re-emit
+			case TOGoS_TS1009_Common_NodeTypes::UNDERLINE: return '*'.$body.'*'; // '_' would re-parse as emphasis anyway
 			case TOGoS_TS1009_Common_NodeTypes::STRIKE_THROUGH: return '~~'.$body.'~~';
 			case TOGoS_TS1009_Common_NodeTypes::CODE_SPAN: return '`'.$body.'`';
 			default: return $body;
@@ -233,4 +238,16 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 	}
 
 	private function __construct() {} // static-only
+
+	/** Control characters in url-carrying values are percent-encoded. */
+	private static function encodeControlChars( $url ) {
+		return preg_replace_callback( '/[\x00-\x1f\x7f]/', function ( $mm ) {
+			return rawurlencode( $mm[0] );
+		}, $url );
+	}
+
+	/** Newlines cannot appear inside an inline span; they fold to spaces. */
+	private static function foldNewlines( $text ) {
+		return strtr( $text, [ "\r\n" => ' ', "\r" => ' ', "\n" => ' ' ] );
+	}
 }

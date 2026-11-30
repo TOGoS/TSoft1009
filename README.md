@@ -177,6 +177,10 @@ foreach( TOGoS_TS1009_Parser_TEFParser::parse( $tefBlob, $path )['children'] as 
 - Warning nodes render as **nothing** in org/markdown/TEF output
   (annotations must not move bytes) and as a visible
   `<div class="c15005-warning">` in HTML.
+- The HTML emitter renders script-executing url schemes (`javascript:`,
+  `data:`, …) inert: the label stays visible, the destination moves from
+  `href`/`src` to a `data-inert-*` attribute. Notes-app schemes
+  (`id:`, `elisp:`, `file:`, …) pass through untouched.
 
 ## Errors
 

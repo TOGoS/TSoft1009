@@ -119,6 +119,36 @@ class TOGoS_TS1009_Parser_MarkdownParserTest extends TOGoS_SimplerTest_TestCase
 		$this->assertSame( 'd]e', $kids[2]['children'][0]['text'], 'escaped ] in label' );
 	}
 
+	public function testMultiLevelLabelNesting() {
+		$doc = $this->parse( "[a [b [c] d] e](u)\n" );
+		$this->assertSame( 'a [b [c] d] e', $doc['children'][0]['children'][0]['children'][0]['text'] );
+	}
+
+	public function testDeepUnbalancedBracketsScanCleanly() {
+		// Nesting is unrolled, not recursive: a huge bracket run must not
+		// trip a PCRE resource abort (which once silently truncated
+		// tokenization, losing every construct after it in the paragraph)
+		$doc = $this->parse( "see [ok](http://x.example/) then ".str_repeat( '[', 60000 )." done\n" );
+		$kids = $doc['children'][0]['children'];
+		$links = array_values( array_filter( $kids, function ( $k ) {
+			return substr( $k['classRef'], -4 ) === 'Link';
+		} ) );
+		$this->assertSame( 1, count( $links ), 'the valid link survives the run' );
+		$this->assertSame( 'http://x.example/', $links[0]['url'] );
+		$this->assertTrue( substr( end( $kids )['text'], -4 ) === 'done', 'tail text intact' );
+	}
+
+	public function testMalformedAngleDestinationIsNotALink() {
+		// CommonMark: a destination starting with '<' must use (and
+		// close) the angle form; otherwise the construct is not a link
+		$doc = $this->parse( "[x](<a>b<c>) [y](<a>b) end\n" );
+		$refs = array_map( function ( $k ) {
+			return substr( $k['classRef'], strrpos( $k['classRef'], ':' ) + 1 );
+		}, $doc['children'][0]['children'] );
+		$this->assertSame( [ 'Text' ], array_unique( $refs ), 'no links forged: '.json_encode( $refs ) );
+		$this->assertSame( "[x](<a>b<c>) [y](<a>b) end", $doc['children'][0]['children'][0]['text'] );
+	}
+
 	public function testUnderscoreSnakeCaseUntouched() {
 		$doc = $this->parse( "snake_case_word and **bold_word**\n" );
 		$this->assertSame( [ 'Text', 'Strong' ], $this->refs( $doc['children'][0]['children'] ) );

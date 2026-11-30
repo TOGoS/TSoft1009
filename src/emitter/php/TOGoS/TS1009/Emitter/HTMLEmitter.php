@@ -88,10 +88,9 @@ class TOGoS_TS1009_Emitter_HTMLEmitter
 				. self::escape( TOGoS_TS1009_Common_SourceLocation::toString( $node['sourceLocation'] ?? [] ) )
 				. '">' . self::escape( $node['message'] ?? 'warning' ) . '</div>';
 		}
-		// Cross-format policy: affiliated directives and metadata render as
-		// VISIBLE prose (p/dl), never comments -- hiding document facts in
-		// comments loses them to readers (id/caption promotion is a later
-		// nicety; nothing is lost meanwhile).
+		// Cross-format policy: affiliated directives and metadata render
+		// as visible p/dl elements (promotion to semantic markup is a
+		// later nicety).
 		$parts = [];
 		foreach( $node['affiliated'] ?? [] as $d ) $parts[] = self::directiveProse( $d );
 		$body = self::blockBody( $node );
@@ -208,11 +207,44 @@ class TOGoS_TS1009_Emitter_HTMLEmitter
 			case TOGoS_TS1009_Common_NodeTypes::STRIKE_THROUGH: return '<del>' . $body . '</del>';
 			case TOGoS_TS1009_Common_NodeTypes::CODE_SPAN: return '<code>' . $body . '</code>';
 			case TOGoS_TS1009_Common_NodeTypes::LINK:
-				return '<a href="' . self::escape( $child['url'] ?? '' ) . '">' . $body . '</a>';
+				return self::anchor( $child['url'] ?? '', $body );
 			case TOGoS_TS1009_Common_NodeTypes::IMAGE:
-				return '<img src="' . self::escape( $child['url'] ?? '' ) . '" alt="' . $body . '">';
+				$src = self::linkDestination( $child['url'] ?? '' );
+				return $src === null
+					? '<img alt="' . $body . '" data-inert-src="' . self::escape( $child['url'] ?? '' ) . '">'
+					: '<img src="' . self::escape( $src ) . '" alt="' . $body . '">';
 			default: return $body; // unknown inline unwraps rather than vanishing
 		}
+	}
+
+	/**
+	 * Anchors whose scheme can execute scripts are rendered inert: the
+	 * anchor keeps its label, loses the href, and records the blocked
+	 * destination in data-inert-href.
+	 */
+	private static function anchor( $url, $body ) {
+		$href = self::linkDestination( $url );
+		return $href === null
+			? '<a class="c15005-inert" data-inert-href="' . self::escape( $url ) . '">' . $body . '</a>'
+			: '<a href="' . self::escape( $href ) . '">' . $body . '</a>';
+	}
+
+	/**
+	 * Destination as emitted, or null when inert. Leading whitespace and
+	 * controls are stripped (browsers ignore them there, so keeping them
+	 * would only hide a scheme); a scheme (colon before any path char)
+	 * matching the script-executing block-list yields null. Relative,
+	 * fragment, and data-scheme-free urls pass through -- block-list
+	 * rather than allow-list so notes-app schemes (id:, elisp:, file:,
+	 * attachment:) survive.
+	 */
+	private static function linkDestination( $url ) {
+		$url = ltrim( $url, " \t\r\n\x00\x0b\x0c" );
+		if( preg_match( '/^([a-z][a-z0-9+.\-]*):/i', $url, $mm ) ) {
+			$blockedList = [ 'javascript', 'vbscript', 'livescript', 'mocha', 'data', 'blob', 'view-source' ];
+			if( in_array( strtolower( $mm[1] ), $blockedList, true ) ) return null;
+		}
+		return $url;
 	}
 
 	private static function escape( $text ) {

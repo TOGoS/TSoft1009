@@ -195,13 +195,16 @@ class TOGoS_TS1009_Emitter_OrgEmitter
 		if( $classRef === TOGoS_TS1009_Common_NodeTypes::LINE_BREAK ) return "\\\n";
 		$body = self::inline( $child );
 		$url = $child['url'] ?? '';
-		// org paths use the backslash escapes the parser decodes ('\[',
-		// '\]', '\\', '\ '); titles/descriptions stay literal (org offers
-		// no escape there -- a desc containing ']]' is org-inexpressible)
-		$u = preg_replace( '/([\\\\\\[\\] ])/', '\\\\$1', $url );
-		// Links/images may legitimately carry an empty description ([[u][]]
-		// is parseable and must re-emit stably), so they escape the
-		// empty-body drop that makes empty emphasis/code vanish.
+		// org paths get the backslash escapes the parser decodes ('[',
+		// ']', '\'); control characters are percent-encoded (a raw
+		// newline cannot live inside one inline span); titles/descriptions
+		// stay literal text with newlines folded to spaces
+		$u = preg_replace( '/([\\\\\\[\\]])/', '\\\\$1', self::encodeControlChars( $url ) );
+		$body = self::foldNewlines( $body );
+		// Hand-built trees (JSON transport) may carry empty-description
+		// links; they must re-emit stably even though org itself would
+		// not parse '[[u][]]' as a link, so they escape the empty-body
+		// drop that makes empty emphasis/code vanish.
 		if( $classRef === TOGoS_TS1009_Common_NodeTypes::LINK ) {
 			return $body === $url && $body !== '' ? '[[' . $u . ']]' : '[[' . $u . '][' . $body . ']]';
 		}
@@ -220,4 +223,16 @@ class TOGoS_TS1009_Emitter_OrgEmitter
 	}
 
 	private function __construct() {} // static-only
+
+	/** Control characters in url-carrying values are percent-encoded. */
+	private static function encodeControlChars( $url ) {
+		return preg_replace_callback( '/[\x00-\x1f\x7f]/', function ( $mm ) {
+			return rawurlencode( $mm[0] );
+		}, $url );
+	}
+
+	/** Newlines cannot appear inside an inline span; they fold to spaces. */
+	private static function foldNewlines( $text ) {
+		return strtr( $text, [ "\r\n" => ' ', "\r" => ' ', "\n" => ' ' ] );
+	}
 }

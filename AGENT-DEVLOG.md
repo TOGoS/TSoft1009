@@ -1141,3 +1141,60 @@ the unstable spelling. Fixed by degrading Underline to *u* immediately;
 test rewritten to pin the stability instead. Lesson: a degradation is
 only "accepted one-way" if the emitted text is a fixpoint; assert the
 re-emit, not just the emit.
+
+## 2026-11-30 - Pickle round 8: link-grammar corrections vs CommonMark and real Emacs - Master Qwen (Qwen2.5 Max)
+
+Pickle measured org-link behavior against **Emacs 30.1 org-element** and
+markdown against CommonMark, exposing three claims from 948bfc7 that
+were pinned by tests rather than by ground truth:
+
+- H1: the md label/dest recursion ((?&LDESC)) hits machine-dependent
+  PCRE recursion/JIT limits (~4-5k unbalanced brackets), and the base
+  ignored preg_match_all's false return -- tokenization silently
+  truncated mid-paragraph. Fix: nesting is UNROLLED to NEST_DEPTH=6
+  levels (linear, deterministic everywhere; deeper nesting stays
+  literal text, as CommonMark consumers disagree beyond ~4 anyway),
+  plus a base-class false-check that re-scans with flatRe() so a
+  resource abort can never lose the rest of a paragraph.
+- M1: decodeUrl stripped angle brackets branch-blind, so '[x](<a>b<c>)'
+  became a link with two deleted characters; CommonMark says such a
+  destination is not a link at all. Fix: (?![<]) guard on the unangled
+  branch; angle-stripping is now provably branch-attributed.
+- M2: the org grammar I invented ("title closed by first ]] not followed
+  by ]", '\ ' decoded to space) does NOT match org-link-bracket-re.
+  Extracted the real regex: path excludes raw '[', admits backslash-
+  bracket escapes and backslash-runs; '\ ' STAYS in the path (decode
+  set is '\[ \] \\' only, per org-link-unescape-path); the title is
+  lazy text terminated by ']' + closing ']', cannot be empty ('[[u][]]'
+  is not a link), and may contain single ']'s. Ground truth: in
+  '[[foo\[xyz\]][bar[zyx]]]' (the architect's message actually carried
+  a ZWSP: [bar[zyx]<ZWSP>]]) the title is 'bar[zyx' with the trailing
+  ']' as body text; the ZWSP variant yields title 'bar[zyx]<ZWSP>' --
+  invisible glue made the architect's own example look title-ish in
+  Emacs. PHP now reproduces both byte-for-byte (probed, unpinned by
+  tests except the visible-bracket forms; invisible chars stay out of
+  source files deliberately). Emit-side, a stray '\ ' source
+  canonicalizes to '\\ ' on first emit (value-preserving; byte-fidelity
+  applies to canonical forms).
+- M3: newline/CR in a Link url/label or directive value (reachable only
+  via the lossless JSON transport) broke block stability: destinations
+  percent-encode control chars, labels and md-prose values fold
+  newlines to spaces.
+- M4: HTMLEmitter emitted javascript:/data: destinations into href/src.
+  Adopted a BLOCK-list seam (linkDestination returns null for script-
+  executing schemes: javascript vbscript livescript mocha data blob
+  view-source) so notes-app schemes (id:, elisp:, file:, attachment:)
+  keep working; blocked anchors render label-only with the destination
+  recorded in data-inert-href (visible, inert, lossless-ish). Flip to
+  an allow-list is one method if the architect wants hardening-by-
+  default. Leading whitespace stripped before the scheme test (browsers
+  strip it too; otherwise ' javascript:x' sneaks through).
+
+Also L1-L3: base docblock now describes re()/flatRe()/decode hooks;
+unescapePunct -> unescapePunctuation; policy prose trimmed from the
+md/html emitter comments (devlog holds the rationale). Tests added:
+deep-unbalanced scan (60k '['), malformed-angle negatives,
+multi-level nesting, Emacs-contrast link forms, control-char inline
+spans, drawer multi-line fold, inert-scheme rendering (case/tab/
+leading-ws variants). 21/234/620; lint 44; TEF 17/17, big-org fixpoint
+and big-md stability Y under both JIT modes; kitchen-sink unchanged.

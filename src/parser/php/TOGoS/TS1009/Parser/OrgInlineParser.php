@@ -18,18 +18,21 @@
 class TOGoS_TS1009_Parser_OrgInlineParser extends TOGoS_TS1009_Parser_InlineParser
 {
 	/** First-match-wins alternatives; \k backrefs pair emphasis delimiters.
-	 *  Link paths allow org's backslash escapes ('\[', '\]', '\\', '\ ');
-	 *  titles are literal, terminated by the first ']]' not followed by
-	 *  another ']' (so '[[foo\[x\]][bar[zyx]]]' titles 'bar[zyx]'). */
+	 *  The link grammar mirrors org-link-bracket-re of Emacs 30.1: the
+	 *  path excludes raw brackets, admits '\['-style bracket escapes and
+	 *  'backslash-run + non-bracket' (so '\ ' stays IN the path); the
+	 *  title is lazy text terminated by ']' + the closing ']' and can be
+	 *  neither empty (so '[[u][]]' is not a link) nor contain ']]'. */
 	protected const RE =
-		'/(?<IMAGE>!\[\[(?<IURL>(?:\\\\.|[^\]\\\\])*)\](?:\[(?<IDESC>.*?(?=\]\](?!\])))\])?\])'
-		.'|(?<LINK>\[\[(?<LURL>(?:\\\\.|[^\]\\\\])*)\](?:\[(?<LDESC>.*?(?=\]\](?!\])))\])?\])'
+		'/(?<IMAGE>!\\[\\[(?<IURL>(?:[^][\\\\]|\\\\(?:\\\\\\\\)*[][]|\\\\+[^][])+)\\](?:\\[(?<IDESC>.+?)\\])?\\])'
+		.'|(?<LINK>\[\[(?<LURL>(?:[^][\\\\]|\\\\(?:\\\\\\\\)*[][]|\\\\+[^][])+)\](?:\[(?<LDESC>.+?)\])?\])'
 		.'|(?<!\w)(?<CODE>(?<CD>[~=])(?<CBODY>\S(?:.*?\S)?)\k<CD>)(?!\w)'
 		.'|(?<!\w)(?<EM>(?<ED>[*+\/_])(?<EBODY>\S(?:.*?\S)?)\k<ED>)(?!\w)/';
 
+	/** org-link-unescape-path: '\[', '\]', and '\\' decode; '\ ' does not. */
 	protected static function decodeUrl( $raw ) {
 		return preg_replace_callback( '/\\\\(.)/', function ( $mm ) {
-			return strpos( '[]\\ ', $mm[1] ) !== false ? $mm[1] : $mm[0];
+			return strpos( '[]\\', $mm[1] ) !== false ? $mm[1] : $mm[0];
 		}, $raw );
 	}
 
@@ -42,3 +45,4 @@ class TOGoS_TS1009_Parser_OrgInlineParser extends TOGoS_TS1009_Parser_InlinePars
 		][$delim];
 	}
 }
+

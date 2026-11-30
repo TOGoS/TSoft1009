@@ -140,6 +140,34 @@ class TOGoS_TS1009_Emitter_MarkdownEmitterTest extends TOGoS_SimplerTest_TestCas
 			TOGoS_TS1009_Parser_MarkdownParser::parse( $m2, 'u.md' ) ) );
 	}
 
+	public function testControlCharactersCannotBreakOutOfInlineSpans() {
+		// reachable only via hand-built trees (JSON transport): a newline
+		// in a url percent-encodes, in a label folds -- neither may end
+		// up starting new blocks and breaking emission-stability
+		$type = 'tag:nuke24.net,2026-11:s46c15005:NodeType:';
+		$tree = [ 'classRef' => $type.'Document', 'children' => [
+			[ 'classRef' => $type.'Paragraph', 'children' => [
+				[ 'classRef' => $type.'Link', 'url' => "a\nb", 'children' => [
+					[ 'classRef' => $type.'Text', 'text' => "x\ny" ] ] ] ] ] ],
+		];
+		$md = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( $tree );
+		$this->assertSame( "[x y](a%0Ab)\n", $md );
+		$this->assertSame( $md, (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format(
+			TOGoS_TS1009_Parser_MarkdownParser::parse( $md, 'c.md' ) ) );
+	}
+
+	public function testDrawerMultilineValueFoldsInProse() {
+		// org drawer continuations legitimately produce multi-line values;
+		// the one-line prose rendering must be fold-stable
+		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
+			":PROPERTIES:\n:K: v1\n  v2\n:END:\n" ), 'd.org' );
+		$md = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( $doc );
+		$this->assertTrue( strpos( $md, "\n" ) === false || substr_count( $md, "\n" ) === 1,
+			'prose stays one paragraph line: '.json_encode( $md ) );
+		$this->assertSame( $md, (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format(
+			TOGoS_TS1009_Parser_MarkdownParser::parse( $md, 'd.md' ) ) );
+	}
+
 	public function testAssociatedTreesRenderAsProseBlocks() {
 		// Markdown has no affiliation syntax: attached directives become
 		// their own prose blocks (keyword verbatim, no '#+'), which is also

@@ -82,18 +82,33 @@ class TOGoS_TS1009_Parser_OrgInlineParserTest extends TOGoS_SimplerTest_TestCase
 	}
 
 	public function testEscapedBracketsInPath() {
-		// reference part supports backslash escapes (org's only escape
-		// use); the title is literal text, closed by the first ']]' that
-		// is not itself followed by ']'
+		// Emacs 30.1 org-link-bracket-re semantics: the path carries
+		// backslash escapes; the title is lazy text terminated by ']'
+		// then the closing ']', so in '[[foo\[xyz\]][bar[zyx]]]' the
+		// title is 'bar[zyx' and a literal ']' follows the link.
 		$kids = $this->paraChildren( '[[foo\\[xyz\\]][bar[zyx]]]' );
 		$this->assertSame( 'Link', str_replace( self::T, '', $kids[0]['classRef'] ) );
 		$this->assertSame( 'foo[xyz]', $kids[0]['url'], 'path escapes decoded' );
-		$this->assertSame( 'bar[zyx]', $kids[0]['children'][0]['text'], 'title verbatim to ]]' );
+		$this->assertSame( 'bar[zyx', $kids[0]['children'][0]['text'], 'title to first ]]' );
+		$this->assertSame( ']', $kids[1]['text'], 'trailing bracket is text' );
+	}
+
+	public function testEmacsContrastLinkForms() {
+		// negative forms measured against org-element (Emacs 30.1)
+		$kids = $this->paraChildren( '[[u][]]' );
+		$this->assertSame( 'Text', str_replace( self::T, '', $kids[0]['classRef'] ), 'empty title: not a link' );
+		$kids = $this->paraChildren( '[[a[b]]]' );
+		$this->assertSame( 'Text', str_replace( self::T, '', $kids[0]['classRef'] ), 'raw [ in path: not a link' );
+		$kids = $this->paraChildren( '[[u][a]]]b' );
+		$this->assertSame( 'u', $kids[0]['url'] );
+		$this->assertSame( 'a', $kids[0]['children'][0]['text'], 'title closes at first ]] like Emacs' );
 	}
 
 	public function testEscapedSpaceInPath() {
+		// org-element keeps '\ ' verbatim in :path (org-link-unescape-path
+		// decodes only '\[', '\]', '\\'), so the backslash survives
 		$kids = $this->paraChildren( '[[a\\ b]]' );
-		$this->assertSame( 'a b', $kids[0]['url'] );
+		$this->assertSame( 'a\\ b', $kids[0]['url'] );
 	}
 
 	public function testImages() {

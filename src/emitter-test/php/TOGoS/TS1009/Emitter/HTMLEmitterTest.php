@@ -105,6 +105,17 @@ class TOGoS_TS1009_Emitter_HTMLEmitterTest extends TOGoS_SimplerTest_TestCase
 		$this->assertSame( '<p>&lt;script&gt; &amp; &quot;q&quot;</p>', $html );
 	}
 
+	public function testScriptUrlSchemesAreRenderedInert() {
+		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
+			"[[javascript:alert(1)][click]] [[http://ok.example/x][fine]] [[\tJaVaScRiPt:x][lead-ws]] [[data:text/html,x][sneak]]\n" ), 's.org' );
+		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( $doc );
+		$this->assertTrue( strpos( $html, ' href="javascript' ) === false, 'no live js href: '.$html );
+		$this->assertTrue( strpos( $html, ' href="data:' ) === false, 'no data: href' );
+		$this->assertTrue( strpos( $html, 'data-inert-href="javascript:alert(1)"' ) !== false, 'destination recorded' );
+		$this->assertTrue( strpos( $html, '<a href="http://ok.example/x">' ) !== false, 'normal link untouched' );
+		$this->assertSame( 3, substr_count( $html, 'c15005-inert' ), 'case/tab/leading-ws variants all inert: '.$html );
+	}
+
 	public function testUnknownTypeDegradesToDiv() {
 		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( [
 			'classRef' => self::T.'Widget',

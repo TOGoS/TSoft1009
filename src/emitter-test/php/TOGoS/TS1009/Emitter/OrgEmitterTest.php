@@ -88,8 +88,10 @@ class TOGoS_TS1009_Emitter_OrgEmitterTest extends TOGoS_SimplerTest_TestCase
 	}
 
 	public function testEmptyLinkDescriptionSurvivesEmission() {
-		// Pickle 2 M2: [[u][]] parses to a Link with empty label and must
-		// re-emit as such rather than vanishing under the empty-body guard.
+		// Pickle 2 M2 / round-8 M2: '[[u][]]' is NOT an org link (Emacs
+		// 30.1: the description cannot be empty); it stays plain text and
+		// must re-emit unchanged rather than vanishing under the
+		// empty-body guard.
 		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( "[[u][]]\n" ), 'e.org' );
 		$this->assertSame( "[[u][]]\n", (string)TOGoS_TS1009_Emitter_OrgEmitter::format( $doc ) );
 	}
@@ -170,10 +172,24 @@ class TOGoS_TS1009_Emitter_OrgEmitterTest extends TOGoS_SimplerTest_TestCase
 	}
 
 	public function testLinkPathEscapingRoundTrips() {
-		// org's reference-part escapes: parse decodes, emit re-encodes
+		// org's reference-part escapes (Emacs 30.1 org-link-unescape-path):
+		// '\[' and '\]' decode; '\ ' stays verbatim in the url. The emit
+		// re-encodes the surviving backslash, so the first re-emit
+		// canonicalizes the (org-valid, our-decode-set-invalid) '\ ' and
+		// is a fixpoint from there on.
 		$src = "[[foo\\[bar\\]\\ baz]]\n";
 		$doc = TOGoS_TS1009_Parser_OrgParser::parse( $src, 'p.org' );
-		$this->assertSame( 'foo[bar] baz', $doc['children'][0]['children'][0]['url'] );
+		$this->assertSame( 'foo[bar]\\ baz', $doc['children'][0]['children'][0]['url'] );
+		$emit = (string)TOGoS_TS1009_Emitter_OrgEmitter::format( $doc );
+		$this->assertSame( "[[foo\\[bar\\]\\\\ baz]]\n", $emit, 'stray backslash canonicalized' );
+		$this->assertSame( $emit, (string)TOGoS_TS1009_Emitter_OrgEmitter::format(
+			TOGoS_TS1009_Parser_OrgParser::parse( $emit, 'p.org' ) ), 'fixpoint' );
+	}
+
+	public function testLinkBracketEscapesRoundTripByteExactly() {
+		$src = "[[foo\\[bar\\]baz]]\n";
+		$doc = TOGoS_TS1009_Parser_OrgParser::parse( $src, 'p.org' );
+		$this->assertSame( 'foo[bar]baz', $doc['children'][0]['children'][0]['url'] );
 		$this->assertSame( $src, (string)TOGoS_TS1009_Emitter_OrgEmitter::format( $doc ) );
 	}
 

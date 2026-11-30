@@ -5,17 +5,29 @@
  *
  * Format-agnostic machinery lives here: the folded-text scan loop, the
  * region map translating folded offsets to absolute source positions, and
- * the node builders. Subclasses supply only the match pattern (static::RE,
- * with these named groups when present: IMAGE/IURL/IDESC, LINK/LURL/LDESC,
- * CODE/CD/CBODY, EM/ED/EBODY) and an emType() delimiter mapping.
+ * the node builders. Subclasses supply only the match pattern (static::re(),
+ * normally their RE constant, with these named groups when present:
+ * IMAGE/IURL/IDESC, LINK/LURL/LDESC, CODE/CD/CBODY, EM/ED/EBODY) and an
+ * emType() delimiter mapping.
  *
- * Shared conventions: code content verbatim; link urls verbatim strings
- * (percent-decoding is the consumer's concern); flanking guards for
+ * Shared conventions: code content verbatim; link urls and labels pass
+ * through decodeUrl/decodeLabel hooks (default verbatim; subclasses decode
+ * their format's escape mechanism there); flanking guards for
  * emphasis/code delimiters; regions must not be empty.
  */
 abstract class TOGoS_TS1009_Parser_InlineParser
 {
 	private function __construct() {} // static-only base
+
+	/** Match pattern; subclass default is its RE constant. */
+	protected static function re() { return static::RE; }
+
+	/**
+	 * Non-nesting variant of re(), used when the primary scan cannot run
+	 * (engine resource limits); default assumes RE is already linear.
+	 */
+	protected static function flatRe() { return static::RE; }
+
 	/**
 	 * @param string $folded joined text to tokenize
 	 * @param array $regions one per source line: {foldStart, foldLen, absStart, line, lineStartByte}
@@ -28,7 +40,17 @@ abstract class TOGoS_TS1009_Parser_InlineParser
 		}
 		$nodes = [];
 		$pos = 0;
-		preg_match_all( static::RE, $folded, $sets, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
+		$sets = [];
+		if( preg_match_all( static::re(), $folded, $sets, PREG_SET_ORDER | PREG_OFFSET_CAPTURE ) === false ) {
+			// pattern exceeded an engine limit; a resource-limited abort
+			// must never silently truncate the rest of the paragraph, so
+			// re-scan linearly (and give up scanning entirely only if
+			// even that fails)
+			$sets = [];
+			if( preg_match_all( static::flatRe(), $folded, $sets, PREG_SET_ORDER | PREG_OFFSET_CAPTURE ) === false ) {
+				$sets = [];
+			}
+		}
 		foreach( $sets as $m ) {
 			$start = $m[0][1];
 			$end = $start + strlen( $m[0][0] );
