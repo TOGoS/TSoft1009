@@ -855,3 +855,37 @@ seeded notes.org/notes.tef in /tmp (5/5 OK) -- the snippet-runner harness
 in /tmp/opencode/readme_run is now the standing check for README edits.
 
 Suite 20/208/554; lint 41.
+
+## 2026-11-29 - util/convert: demo CLI (architect spec) - Master Qwen (Qwen3.8 Flash)
+
+Spec: -i<format> <file|->, -o<format> <path|-> (repeatable), bare arg =
+input path with extension guessing; exactly one input, ANY number of
+outputs including zero -- "no special case for zero" except (architect
+follow-up) a stderr notice: "you didn't indicate any outputs; this will
+heat your CPU but not output anything". Lives in util/ (outside autoload
+on purpose -- demo, not API; no TIMTOWTDI pollution). Makefile lint now
+covers $(wildcard util/*).
+
+Design decisions: exit codes 2 usage / 1 I/O / 0 otherwise -- parse
+warnings go to stderr but do NOT change status (policy is the caller's,
+per the Diagnostics doctrine); associate() deliberately NOT baked in
+(faithful converter; the semantic pass is a library call); tef<->org
+cross-family conversions yield empty output with a stderr notice (the
+tree families differ), but tef->json->tef closes the circle byte-exact
+(verified) -- json transport is family-agnostic, a nice property to demo.
+
+Architect: Nife_FileBlob exists -- file input now uses it (dogfoods the
+canonical parse(Blob) interface; the demo was avoiding its own premise).
+STDIN stays slurp-and-StringBlob with a comment: a STDIN-backed
+Nife_Blob would make it fully streaming, "it has been done", not worth
+it for the demo.
+
+Broken-pipe polish (found by testing `| head`): fwrite failure now
+detected per chunk, writes stop quietly, stdout-closed exits 0 (unix
+convention), file-write failure exits 1. My smoke-test typos (-oout.org,
+-oord) twice produced "FAILING" output that was actually correct
+validation behavior -- re-read the error before filing a bug.
+
+Battery: byte-identical org->org via FileBlob; html == library-direct;
+zero-output notice+exit 0; html-in rejected (output-only); missing file
+exit 1; org->json->html == direct; tef->json->tef circle exact. Lint 42.

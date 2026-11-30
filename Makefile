@@ -5,8 +5,8 @@ SHELL := bash
 .PHONY: all
 all: lint test
 
-# PHP source and test files, plus test bootstrap.
-PHP_FILES := $(shell find src -type f -name '*.php' 2>/dev/null) $(wildcard init-test-environment.php)
+# PHP source and test files, test bootstrap, and the util/ CLI scripts.
+PHP_FILES := $(shell find src -type f -name '*.php' 2>/dev/null) $(wildcard init-test-environment.php) $(wildcard util/*)
 
 .PHONY: lint
 lint:

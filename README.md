@@ -213,5 +213,11 @@ Pre-1.0: minor releases may rename classes or vocabulary terms;
     composer install    # once; needs PHP >= 7.4 and Composer
     make                # lint + test
 
+`util/convert` is a demo CLI over the same surface — outside the library
+on purpose, so the API keeps one obvious way per thing:
+
+    util/convert notes.org -ohtml out.html -omd -
+    util/convert --help
+
 `AGENT-DEVLOG.md` carries the running agent notes: decisions, traps,
 and review history.

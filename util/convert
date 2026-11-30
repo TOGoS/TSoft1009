@@ -1,0 +1,198 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * convert -- demo CLI for the tsoft1009 format surface.
+ *
+ * Lives in util/, outside the autoloaded library on purpose: the library
+ * keeps exactly one obvious way to do each thing, while the shell still
+ * gets a toy built from those same primitives (parse + format; the org
+ * semantic pass Parser_OrgTransform::associate is NOT baked in -- this
+ * is a faithful converter, not an opinionated one).
+ *
+ * Exit status: 2 usage errors, 1 I/O errors, 0 otherwise -- parse
+ * warnings go to stderr but do NOT affect the status (policy is the
+ * caller's business; see Diagnostics in the README).
+ */
+
+foreach( [ dirname( __DIR__ ), dirname( __DIR__, 2 ), dirname( __DIR__, 3 ) ] as $dir ) {
+	if( is_file( $dir.'/vendor/autoload.php' ) ) { require $dir.'/vendor/autoload.php'; break; }
+}
+if( !class_exists( 'TOGoS_TS1009_Parser_OrgParser' ) ) {
+	fwrite( STDERR, "convert: composer autoloader not found; run 'composer install' in the package root\n" );
+	exit( 2 );
+}
+error_reporting( E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED );
+
+function fail( $msg, $code = 2 ) {
+	fwrite( STDERR, "convert: $msg\n" );
+	exit( $code );
+}
+
+function canon( $fmt ) {
+	$fmt = strtolower( $fmt );
+	if( $fmt === 'markdown' ) return 'md';
+	if( $fmt === 'htm' ) return 'html';
+	return in_array( $fmt, [ 'org', 'md', 'html', 'tef', 'json' ], true ) ? $fmt : null;
+}
+
+function usage() {
+	$me = basename( $_SERVER['argv'][0] ?? 'convert' );
+	fwrite( STDOUT, <<<EOT
+usage: $me [options] [input-file]
+
+  -i<format> <file|->   input of an explicit format ('-' = stdin)
+  -o<format> <path|->   output; repeatable ('-' = stdout)
+  [input-file]          bare argument is the input; format guessed from
+                        the extension (use '-i<format> -' for stdin)
+  formats:              org, md|markdown, html, tef, json
+                        (json = lossless tree transport)
+  -h, --help            this text
+
+Exactly one input is required (flag or bare, never both, never none).
+Any number of outputs, including zero -- zero is a validation run (with
+a stderr notice).
+Parse warnings are reported to stderr; stdout carries only document
+bytes. TEF trees and the org/markdown model are different families:
+tef->org and org->tef produce empty output (with a stderr notice),
+but tef->json and json->tef are useful structural dumps.
+
+examples:
+  $me notes.org -ohtml out.html
+  $me notes.tef -ojson - | jq .
+  $me -ijson tree.json -ohtml preview.html -omd -
+  $me -iorg - -oorg cleaned.org < messy.org
+
+EOT);
+	exit( 0 );
+}
+
+// --- argv ---
+
+$args = array_slice( $argv, 1 );
+$inputFormat = null;
+$inputPath = null;
+$outputs = [];
+
+$operand = function ( &$i ) use ( $args ) { // the option's file argument
+	$next = $args[$i + 1] ?? null;
+	if( $next === null || ( $next !== '-' && strlen( $next ) > 1 && $next[0] === '-' ) ) {
+		fail( "missing file argument after '{$args[$i]}' (see --help)" );
+	}
+	++$i;
+	return $next;
+};
+
+for( $i = 0; $i < count( $args ); $i++ ) {
+	$a = $args[$i];
+	if( $a === '-h' || $a === '--help' ) usage();
+	elseif( $a !== '-' && strlen( $a ) > 1 && $a[0] === '-' ) {
+		if( preg_match( '/^-i(.+)$/', $a, $m ) ) {
+			$fmt = canon( $m[1] );
+			if( $fmt === null ) fail( "unknown input format '{$m[1]}'" );
+			if( $inputFormat !== null || $inputPath !== null ) fail( 'exactly one input may be given' );
+			$inputFormat = $fmt;
+			$inputPath = $operand( $i );
+		} elseif( preg_match( '/^-o(.+)$/', $a, $m ) ) {
+			$fmt = canon( $m[1] );
+			if( $fmt === null ) fail( "unknown output format '{$m[1]}'" );
+			$outputs[] = [ $fmt, $operand( $i ) ];
+		} else {
+			fail( "unrecognized option '$a' (see --help)" );
+		}
+	} else { // bare argument: the input path (or '-' for stdin)
+		if( $inputFormat !== null || $inputPath !== null ) fail( 'exactly one input may be given' );
+		$inputPath = $a;
+	}
+}
+
+if( $inputPath === null ) fail( 'no input given (see --help)' );
+if( $outputs === [] ) {
+	fwrite( STDERR, "convert: you didn't indicate any outputs; this will heat your CPU but not output anything\n" );
+}
+if( $inputFormat === null ) {
+	$fmt = canon( pathinfo( $inputPath, PATHINFO_EXTENSION ) );
+	if( $fmt === null ) fail( "cannot guess the format of '$inputPath'; use -i<format>" );
+	$inputFormat = $fmt;
+}
+
+// --- read + parse ---
+
+if( $inputPath === '-' ) {
+	// A STDIN-backed Nife_Blob would make the whole pipeline streaming
+	// ("it has been done" -- the push-sink pattern supports it); for a
+	// demo, slurp-and-wrap is the honest cheap path.
+	$stdin = stream_get_contents( STDIN );
+	if( $stdin === false ) fail( 'cannot read stdin', 1 );
+	$source = new Nife_StringBlob( $stdin );
+	$inputLen = strlen( $stdin );
+	$ref = '<stdin>';
+} else {
+	if( !is_readable( $inputPath ) ) fail( "cannot read '$inputPath'", 1 );
+	$source = new Nife_FileBlob( $inputPath ); // canonical parse input
+	$inputLen = (int)filesize( $inputPath );
+	$ref = $inputPath;
+}
+
+switch( $inputFormat ) {
+	case 'org':
+		$tree = TOGoS_TS1009_Parser_OrgParser::parse( $source, $ref );
+		break;
+	case 'md':
+		$tree = TOGoS_TS1009_Parser_MarkdownParser::parse( $source, $ref );
+		break;
+	case 'tef':
+		$tree = TOGoS_TS1009_Parser_TEFParser::parse( $source, $ref );
+		break;
+	case 'json':
+		try {
+			$tree = TOGoS_TS1009_Common_JSON::parse( $source ); // blob or string
+		} catch( Throwable $e ) {
+			fail( 'invalid json input: '.$e->getMessage(), 1 );
+		}
+		if( !is_array( $tree ) || !isset( $tree['children'] ) ) fail( 'json input is not a document tree', 1 );
+		break;
+	default: // html: emitter exists, parser does not (yet)
+		fail( "no $inputFormat parser yet (html is output-only)" );
+}
+
+// --- diagnostics (stderr only) ---
+
+$warnings = TOGoS_TS1009_Common_Diagnostics::collect( $tree );
+if( $warnings !== [] ) {
+	fwrite( STDERR, TOGoS_TS1009_Common_Diagnostics::summarize( $warnings )."\n" );
+	fwrite( STDERR, 'convert: '.count( $warnings )." parse warning(s)\n" );
+}
+
+// --- format + write ---
+
+foreach( $outputs as $output ) {
+	list( $fmt, $path ) = $output;
+	switch( $fmt ) {
+		case 'org': $blob = TOGoS_TS1009_Emitter_OrgEmitter::format( $tree ); break;
+		case 'md': $blob = TOGoS_TS1009_Emitter_MarkdownEmitter::format( $tree ); break;
+		case 'html': $blob = TOGoS_TS1009_Emitter_HTMLEmitter::format( $tree ); break;
+		case 'tef': $blob = TOGoS_TS1009_Emitter_TEFEmitter::format( $tree ); break;
+		case 'json': $blob = TOGoS_TS1009_Common_JSON::format( $tree ); break;
+	}
+	$fh = STDOUT;
+	if( $path !== '-' ) {
+		$fh = fopen( $path, 'wb' );
+		if( $fh === false ) fail( "cannot open '$path' for writing", 1 );
+	}
+	$written = 0;
+	$writeFailed = false;
+	$blob->writeTo( function ( $chunk ) use ( &$written, $fh, &$writeFailed ) {
+		if( $writeFailed ) return; // consumer hung up (e.g. `| head`): stop quietly
+		if( @fwrite( $fh, $chunk ) === false ) $writeFailed = true;
+		else $written += strlen( $chunk );
+	} );
+	if( $path !== '-' ) fclose( $fh );
+	if( $writeFailed && $path === '-' ) exit( 0 ); // stdout closed is not an error
+	if( $writeFailed ) fail( "write to '$path' failed", 1 );
+	if( $written === 0 && $inputLen > 0 ) {
+		fwrite( STDERR, "convert: note: '$fmt' output is empty (the tree's node types are likely foreign to this format)\n" );
+	}
+}
+
+exit( 0 );
