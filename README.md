@@ -110,9 +110,8 @@ Other helpers: `TOGoS_TS1009_Common_NodeTypes` (classRefs, flavors,
 `isInline()`); `TOGoS_TS1009_Common_SourceLocation` (`toString` /
 `fromString`, the TOGETLTSV location grammar);
 `TOGoS_TS1009_Common_ForcedEndingNewlineBlob` (`of( $blob )` /
-`maybe( $blob, $force )` — the trailing-LF policy belongs to call
-sites, not the `format()` signatures; `util/convert` wraps all output
-with it by default, TEF included).
+`maybe( $blob, $force )` — adds a final LF if missing; a wrapper rather
+than a `format()` option so output policy stays at call sites).
 
 **Composition** is the caller's one-liner, not a wrapper the library
 hides — the model tree is the hub and JSON is its lossless transport

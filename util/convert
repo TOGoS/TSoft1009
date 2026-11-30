@@ -57,11 +57,7 @@ usage: $me [options] [input-file]
 
 Exactly one input is required (flag or bare, never both, never none).
 Any number of outputs, including zero -- zero is a validation run (with
-a stderr notice).
-All output ends in exactly one line feed. For tef that means a last
-entry whose content lacked its final LF gains one (a value change,
-accepted for this demo tool; only the final entry is ambiguous, and
-tef:content-length pins it exactly when needed).
+a stderr notice). All output ends in exactly one line feed.
 Parse warnings are reported to stderr; stdout carries only document
 bytes. TEF trees and the org/markdown model are different families:
 tef->org and org->tef produce empty output (with a stderr notice),
@@ -185,15 +181,7 @@ foreach( $outputs as $output ) {
 		case 'tef': $blob = TOGoS_TS1009_Emitter_TEFEmitter::format( $tree ); break;
 		case 'json': $blob = TOGoS_TS1009_Common_JSON::format( $tree ); break;
 	}
-	// library format() takes no policy options; the call site applies
-	// them. ALL output ends in exactly one LF -- no flag to remember.
-	// For tef this CHANGES the last entry's content value if it was
-	// unterminated; accepted because (a) only the stream's final entry
-	// is affected (a following '=' opener pins the boundary), (b) the
-	// spec's tef:content-length header is the exactness hatch, (c)
-	// real content lacking its final LF is rare, and (d) this is a
-	// demo converter -- tef->tef is not the expected workflow (the
-	// parser exists to READ vocab files, not round-trip documents)
+	// guarantee: all output ends in exactly one LF
 	$blob = TOGoS_TS1009_Common_ForcedEndingNewlineBlob::of( $blob );
 	$fh = STDOUT;
 	if( $path !== '-' ) {

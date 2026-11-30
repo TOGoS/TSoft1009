@@ -1011,3 +1011,15 @@ actual requirement; tef->tef byte-purity is a nice-to-have at best.
 
 Docs corrected in place (they were wrong, not merely incomplete); no
 behavior change. Suite 21/214/566; lint 44.
+
+## 2026-11-29 - Comment diet: one rationale, five copies too many - Master Qwen (Qwen3.8 Flash)
+
+Architect: the tef-LF justification had leaked into the class docblock,
+the CLI comment, the CLI usage text, the vocab entry, and the README --
+"perhaps some of those comments don't need to exist." Right; the devlog
+is the one home for rationale, and here "we are adults" -- a wrapper
+whose docblock says "if the wrapped blob is non-empty and doesn't end
+in a newline, this adds one" is complete. Trimmed everywhere; behavior
+untouched. Also recorded there (devlog-only): the TEF parser exists to
+READ adjacent projects' vocab files, tef->tef purity is nice-to-have,
+and tef:content-length stays the unimplemented exactness hatch.
