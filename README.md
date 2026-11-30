@@ -36,6 +36,7 @@ extracted into its own project later with minimal surgery:
 |-----------|---------------------|---------------------|------------------------|
 | common    | `src/common/php`    | `src/common-test`   | `TOGoS_TS1009_Common_` |
 | parser    | `src/parser/php`    | `src/parser-test`   | `TOGoS_TS1009_Parser_` |
+| transform | `src/transform/php` | `src/transform-test`| `TOGoS_TS1009_Transform_` |
 | emitter   | `src/emitter/php`   | `src/emitter-test`  | `TOGoS_TS1009_Emitter_`|
 
 `parser` and `emitter` reference only `common`, never each other;
@@ -201,10 +202,14 @@ foreach( $tefDoc['children'] as $entry ) {
   declare "I have run whatever policy transforms I consider
   sufficient"; `util/convert` does this implicitly (it is a dev tool).
   Taint is a mandatory checkpoint, not a sandbox.
-- The HTML emitter renders script-executing url schemes (`javascript:`,
-  `data:`, …) inert: the label stays visible, the destination moves from
-  `href`/`src` to a `data-inert-*` attribute. Notes-app schemes
-  (`id:`, `elisp:`, `file:`, …) pass through untouched.
+- URL safety is a tree decision, never a rendering surprise: emitters
+  serialize `Attr:url` verbatim (attribute-escaping only). The opt-in
+  `TOGoS_TS1009_Transform_RefRewriting` edits refs — its shipped
+  `blockScriptSchemes()` policy drops executable-scheme urls
+  (`javascript:`, `vbscript:`, …) and parks them in `Attr:naughty`,
+  which HTML renders as `data-naughty-href`/`data-naughty-src`.
+  Schemes like `data:`, `id:`, `elisp:` stay live; custom policies
+  (proxying, restoring) ride the same walk.
 
 ## Errors
 

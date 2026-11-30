@@ -105,15 +105,46 @@ class TOGoS_TS1009_Emitter_HTMLEmitterTest extends TOGoS_SimplerTest_TestCase
 		$this->assertSame( '<p>&lt;script&gt; &amp; &quot;q&quot;</p>', $html );
 	}
 
-	public function testScriptUrlSchemesAreRenderedInert() {
+	public function testEmitterHoldsNoUrlSchemePolicy() {
+		// policy lives in Transform_RefRewriting; the emitter renders
+		// exactly what the tree says (only attribute-escaping)
 		$doc = TOGoS_TS1009_Common_Taint::untaint( TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
-			"[[javascript:alert(1)][click]] [[http://ok.example/x][fine]] [[\tJaVaScRiPt:x][lead-ws]] [[data:text/html,x][sneak]]\n" ), 's.org' ) );
+			"[[javascript:alert(1)][click]] [[http://ok.example/x][fine]]\n" ), 's.org' ) );
 		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( $doc );
-		$this->assertTrue( strpos( $html, ' href="javascript' ) === false, 'no live js href: '.$html );
-		$this->assertTrue( strpos( $html, ' href="data:' ) === false, 'no data: href' );
-		$this->assertTrue( strpos( $html, 'data-inert-href="javascript:alert(1)"' ) !== false, 'destination recorded' );
-		$this->assertTrue( strpos( $html, '<a href="http://ok.example/x">' ) !== false, 'normal link untouched' );
-		$this->assertSame( 3, substr_count( $html, 'c15005-inert' ), 'case/tab/leading-ws variants all inert: '.$html );
+		$this->assertTrue( strpos( $html, '<a href="javascript:alert(1)">click</a>' ) !== false,
+			'verbatim: '.$html );
+		$this->assertTrue( strpos( $html, '<a href="http://ok.example/x">fine</a>' ) !== false );
+	}
+
+	public function testNaughtyTargetsRenderAsDataAttributes() {
+		$tree = [ 'classRef' => self::T.'Document', 'children' => [
+			[ 'classRef' => self::T.'Paragraph', 'children' => [
+				[ 'classRef' => self::T.'Link', 'naughty' => 'javascript:alert(1)', 'children' => [
+					[ 'classRef' => self::T.'Text', 'text' => 'click' ] ] ],
+				[ 'classRef' => self::T.'Image', 'url' => 'https://proxy/img', 'naughty' => 'data:text/html,x', 'children' => [
+					[ 'classRef' => self::T.'Text', 'text' => 'i' ] ] ],
+			] ],
+		] ];
+		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( $tree );
+		$this->assertTrue( strpos( $html, '<a data-naughty-href="javascript:alert(1)">click</a>' ) !== false,
+			'no url renders no href: '.$html );
+		$this->assertTrue( strpos( $html,
+			'<img src="https://proxy/img" data-naughty-src="data:text/html,x" alt="i">' ) !== false,
+			'replacement keeps both: '.$html );
+	}
+
+	public function testTransformPipelineProducesSafeHtml() {
+		// the advertised end-to-end story: parse -> block -> untaint -> emit
+		$tree = TOGoS_TS1009_Transform_RefRewriting::blockScriptSchemes(
+			TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob(
+				"[[javascript:alert(1)][x]] [[elisp:(y)][z]] [[data:image/png;base64,A][i]] ![[javascript:bad][j]]\n" ), 'p.org' ) );
+		$html = (string)TOGoS_TS1009_Emitter_HTMLEmitter::format( TOGoS_TS1009_Common_Taint::untaint( $tree ) );
+		$this->assertTrue( strpos( $html, ' href="javascript' ) === false, 'no live script href: '.$html );
+		$this->assertTrue( strpos( $html, ' src="javascript' ) === false, 'no live script src' );
+		$this->assertTrue( strpos( $html, 'data-naughty-href="javascript:alert(1)"' ) !== false );
+		$this->assertTrue( strpos( $html, 'data-naughty-src="javascript:bad"' ) !== false, 'images too' );
+		$this->assertTrue( strpos( $html, 'href="elisp:(y)"' ) !== false, 'notes-app scheme survives' );
+		$this->assertTrue( strpos( $html, 'href="data:image/png;base64,A"' ) !== false, 'data: stays live' );
 	}
 
 	public function testUnknownTypeDegradesToDiv() {

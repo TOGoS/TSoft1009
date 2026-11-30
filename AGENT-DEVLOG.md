@@ -1255,3 +1255,25 @@ source (not executable from a static note; kept out to stay minimal).
 Blocked refs get actual=null: no href at all, no invented sentinel
 (architect: "if there's no actual URL, leave off the href entirely").
 Idempotent by construction (already-parked refs pass through).
+
+## 2026-11-30 - HTMLEmitter de-policy: renders Attr:naughty, knows no schemes - Master Qwen (Qwen3.8 Flash)
+
+Completes the M4 relocation. HTMLEmitter's linkDestination()/anchor()
+scheme block-list and c15005-inert class are GONE (they lived ~1 day;
+devlog keeps the archaeology). refAttributes() renders Attr:url verbatim
+(attribute-escaped only), omits the target attribute entirely when url
+is absent, and transports Attr:naughty as data-naughty-href/data-
+naughty-src by node kind. Safety = parse -> blockScriptSchemes ->
+untaint -> emit, pinned end-to-end by testTransformPipelineProduces-
+SafeHtml; testEmitterHoldsNoUrlSchemePolicy deliberately asserts the
+RAWEMITTED javascript: href so nobody re-adds hidden policy here.
+Empty-children hand-built Images drop at the empty-body guard (trees
+from parsers always carry the label child -- first assertion failure
+explained by attribute ORDER in the test, not the guard; the children
+edit stayed because it's the honest shape).
+
+README: module table gains 'transform'; the inert-scheme guarantee
+bullet replaced by the tree-decision story; guarantees carry the taint
+bullet from the previous commit. util/convert deliberately does NOT
+offer a --block flag yet: it's a dev tool, and the CLI surface should
+grow from real demand (C15004 is the consumer that cares).
