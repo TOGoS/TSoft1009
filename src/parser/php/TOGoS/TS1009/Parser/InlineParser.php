@@ -43,9 +43,9 @@ abstract class TOGoS_TS1009_Parser_InlineParser
 	}
 
 	protected static function markNode( array $m, array $regions, $sourceRef ) {
-		if( self::hit( $m, 'IMAGE' ) ) return self::linkish( TOGoS_TS1009_Common_Nodetypes::IMAGE, $m, 'IURL', 'IDESC', $regions, $sourceRef );
-		if( self::hit( $m, 'LINK' ) ) return self::linkish( TOGoS_TS1009_Common_Nodetypes::LINK, $m, 'LURL', 'LDESC', $regions, $sourceRef );
-		if( self::hit( $m, 'CODE' ) ) return self::spanNode( TOGoS_TS1009_Common_Nodetypes::CODE_SPAN, $m, 'CBODY', $regions, $sourceRef );
+		if( self::hit( $m, 'IMAGE' ) ) return self::linkish( TOGoS_TS1009_Common_NodeTypes::IMAGE, $m, 'IURL', 'IDESC', $regions, $sourceRef );
+		if( self::hit( $m, 'LINK' ) ) return self::linkish( TOGoS_TS1009_Common_NodeTypes::LINK, $m, 'LURL', 'LDESC', $regions, $sourceRef );
+		if( self::hit( $m, 'CODE' ) ) return self::spanNode( TOGoS_TS1009_Common_NodeTypes::CODE_SPAN, $m, 'CBODY', $regions, $sourceRef );
 		return self::spanNode( static::emType( $m['ED'][0] ), $m, 'EBODY', $regions, $sourceRef );
 	}
 
@@ -86,7 +86,7 @@ abstract class TOGoS_TS1009_Parser_InlineParser
 	protected static function textNode( $folded, $from, $to, array $regions, $sourceRef, $literal = null ) {
 		$text = $literal !== null ? $literal : substr( $folded, $from, $to - $from );
 		return [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::TEXT,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::TEXT,
 			'text' => $text,
 			'sourceLocation' => self::span( $regions, $sourceRef, $from, $to ),
 		];

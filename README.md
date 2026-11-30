@@ -97,7 +97,7 @@ Everything is static — no objects to construct, no PHP namespaces (flat
   `::parse( $jsonStringOrBlob )`
 - **Diagnostics:** `TOGoS_TS1009_Common_Diagnostics::collect( $tree )` /
   `::summarize( $warnings )`
-- **Constants:** `TOGoS_TS1009_Common_Nodetypes` (classRefs, flavors,
+- **Constants:** `TOGoS_TS1009_Common_NodeTypes` (classRefs, flavors,
   `isInline()`); `TOGoS_TS1009_Common_SourceLocation`.
 
 A tree is a plain array node: `classRef`, per-type properties,
@@ -130,7 +130,7 @@ foreach( TOGoS_TS1009_Parser_TEFParser::parse( $tefBlob, $path )['children'] as 
 	// $entry: scope 'fileHeader'|'item' (items also carry type/id); children:
 	// TEFHeader/TEFDirective/Comment in order, then a trailing TEFContent
 	foreach( $entry['children'] as $child ) {
-		if( ( $child['classRef'] ?? '' ) === TOGoS_TS1009_Common_Nodetypes::TEF_CONTENT ) {
+		if( ( $child['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::TEF_CONTENT ) {
 			$org = TOGoS_TS1009_Parser_OrgParser::parse( $child['text'], $path.'#'.( $entry['id'] ?? 'file' ) );
 		}
 	}

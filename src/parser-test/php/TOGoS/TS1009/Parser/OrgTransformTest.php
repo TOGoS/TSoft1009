@@ -17,7 +17,7 @@ class TOGoS_TS1009_Parser_OrgTransformTest extends TOGoS_SimplerTest_TestCase
 
 	private function refs( $nodes ) {
 		return array_map( function ( $n ) {
-			return str_replace( TOGoS_TS1009_Common_Nodetypes::SPACE.'NodeType:', '', $n['classRef'] );
+			return str_replace( TOGoS_TS1009_Common_NodeTypes::SPACE.'NodeType:', '', $n['classRef'] );
 		}, $nodes );
 	}
 
@@ -148,7 +148,7 @@ class TOGoS_TS1009_Parser_OrgTransformTest extends TOGoS_SimplerTest_TestCase
 		$tree = TOGoS_TS1009_Parser_OrgTransform::associate( $this->parse( $src ) );
 		$this->assertSame( [ 'Table', 'Section' ], $this->refs( $tree['children'] ) );
 		$headline = $tree['children'][1]['children'][0];
-		$this->assertSame( 'Headline', str_replace( TOGoS_TS1009_Common_Nodetypes::SPACE.'NodeType:', '', $headline['classRef'] ) );
+		$this->assertSame( 'Headline', str_replace( TOGoS_TS1009_Common_NodeTypes::SPACE.'NodeType:', '', $headline['classRef'] ) );
 		$this->assertSame( 1, $headline['level'], 'level pinned without a vacuous default' );
 	}
 }

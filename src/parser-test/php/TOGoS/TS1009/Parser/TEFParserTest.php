@@ -17,7 +17,7 @@ class TOGoS_TS1009_Parser_TEFParserTest extends TOGoS_SimplerTest_TestCase
 
 	private function refs( $nodes ) {
 		return array_map( function ( $n ) {
-			return str_replace( TOGoS_TS1009_Common_Nodetypes::SPACE.'NodeType:', '', $n['classRef'] );
+			return str_replace( TOGoS_TS1009_Common_NodeTypes::SPACE.'NodeType:', '', $n['classRef'] );
 		}, $nodes );
 	}
 
@@ -108,7 +108,7 @@ class TOGoS_TS1009_Parser_TEFParserTest extends TOGoS_SimplerTest_TestCase
 		$e = $doc['children'][0];
 		$found = false;
 		foreach( $e['children'] as $c ) {
-			if( ( $c['classRef'] ?? '' ) === TOGoS_TS1009_Common_Nodetypes::WARNING ) {
+			if( ( $c['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::WARNING ) {
 				$found = strpos( $c['message'], 'x-rdf-subject' ) !== false;
 			}
 		}
@@ -153,7 +153,7 @@ class TOGoS_TS1009_Parser_TEFParserTest extends TOGoS_SimplerTest_TestCase
 		$this->assertSame( '2021-11-04', $d['children'][1]['id'] );
 		$heads = []; $content = null;
 		foreach( $d['children'][2]['children'] as $c ) {
-			$k = str_replace( TOGoS_TS1009_Common_Nodetypes::SPACE.'NodeType:', '', $c['classRef'] );
+			$k = str_replace( TOGoS_TS1009_Common_NodeTypes::SPACE.'NodeType:', '', $c['classRef'] );
 			if( $k === 'TEFHeader' ) $heads[] = $c;
 			if( $k === 'TEFContent' ) $content = $c;
 		}

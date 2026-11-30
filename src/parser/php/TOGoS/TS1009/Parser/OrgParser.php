@@ -87,7 +87,7 @@ class TOGoS_TS1009_Parser_OrgParser extends TOGoS_TS1009_Parser_BlockBuilder
 		}
 		if( preg_match( self::DIRECTIVE_RE, $text, $m ) ) {
 			$this->flushLineAndItems();
-			$directive = [ 'classRef' => TOGoS_TS1009_Common_Nodetypes::ORG_DIRECTIVE,
+			$directive = [ 'classRef' => TOGoS_TS1009_Common_NodeTypes::ORG_DIRECTIVE,
 				'keyword' => $m[1], 'sourceLocation' => $loc ];
 			if( isset( $m[2] ) && $m[2] !== '' ) $directive['value'] = rtrim( $m[2] );
 			$this->emitNode( TOGoS_TS1009_Common_Events::OPEN_CLOSE, $directive );
@@ -96,7 +96,7 @@ class TOGoS_TS1009_Parser_OrgParser extends TOGoS_TS1009_Parser_BlockBuilder
 		if( preg_match( self::COMMENT_RE, $text, $cm ) ) {
 			$this->flushLineAndItems();
 			$this->emitNode( TOGoS_TS1009_Common_Events::OPEN_CLOSE, [
-				'classRef' => TOGoS_TS1009_Common_Nodetypes::COMMENT,
+				'classRef' => TOGoS_TS1009_Common_NodeTypes::COMMENT,
 				'text' => substr( $text, strlen( $cm[0] ) ), // after the '#', indent dropped
 				'sourceLocation' => $loc,
 			] );
@@ -144,7 +144,7 @@ class TOGoS_TS1009_Parser_OrgParser extends TOGoS_TS1009_Parser_BlockBuilder
 		$block = $this->block;
 		$this->block = null;
 		$this->emitNode( TOGoS_TS1009_Common_Events::OPEN_CLOSE, [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::ORG_LITERAL,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::ORG_LITERAL,
 			'open' => $block['open'],
 			'close' => $close,
 			'text' => implode( "\n", $block['lines'] ),
@@ -168,7 +168,7 @@ class TOGoS_TS1009_Parser_OrgParser extends TOGoS_TS1009_Parser_BlockBuilder
 	/** Emit a recoverable-input diagnostic node (see vocab NodeType:Warning). */
 	private function warn( $message, array $loc ) {
 		$this->emitNode( TOGoS_TS1009_Common_Events::OPEN_CLOSE, [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::WARNING,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::WARNING,
 			'message' => $message,
 			'sourceLocation' => $loc,
 		] );
@@ -212,7 +212,7 @@ class TOGoS_TS1009_Parser_OrgParser extends TOGoS_TS1009_Parser_BlockBuilder
 				return;
 			}
 			$entries[] = [
-				'classRef' => TOGoS_TS1009_Common_Nodetypes::PROPERTY,
+				'classRef' => TOGoS_TS1009_Common_NodeTypes::PROPERTY,
 				'key' => $m[1], 'value' => $m[2] ?? '',
 				'sourceLocation' => $pair[1],
 			];
@@ -222,8 +222,8 @@ class TOGoS_TS1009_Parser_OrgParser extends TOGoS_TS1009_Parser_BlockBuilder
 		// drawer interrupts — the node lands after them in document order.
 		$this->flushLineAndItems();
 		$this->emitNode( TOGoS_TS1009_Common_Events::OPEN_CLOSE, [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::METADATA,
-			'flavor' => TOGoS_TS1009_Common_Nodetypes::FLAVOR_PROPERTIES_DRAWER,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::METADATA,
+			'flavor' => TOGoS_TS1009_Common_NodeTypes::FLAVOR_PROPERTIES_DRAWER,
 			// delimiter spelling (case, indent) survives verbatim, exactly
 			// like OrgDirective keywords: ':eND:' re-emits as ':eND:'.
 			'open' => $lines[0][0], 'close' => $closeText,

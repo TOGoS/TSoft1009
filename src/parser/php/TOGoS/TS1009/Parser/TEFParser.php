@@ -70,7 +70,7 @@ class TOGoS_TS1009_Parser_TEFParser
 		$first = $children === [] ? null : $children[0]['sourceLocation'];
 		$last = $children === [] ? null : $children[count( $children ) - 1]['sourceLocation'];
 		return [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::DOCUMENT,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::DOCUMENT,
 			'children' => $children,
 			'sourceLocation' => $first === null ? TOGoS_TS1009_Common_SourceLocation::create( $sourceRef, 0, 0, 0, 0, 0, 0 )
 				: TOGoS_TS1009_Common_SourceLocation::create( $sourceRef,
@@ -135,7 +135,7 @@ class TOGoS_TS1009_Parser_TEFParser
 			return;
 		}
 		$this->cur = [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::TEF_ENTRY,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::TEF_ENTRY,
 			'type' => $m[1], 'children' => [], 'scope' => 'item',
 			'startByte' => $loc['startByte'], 'startLine' => $loc['startLine'], 'startCol' => $loc['startCol'],
 			'endByte' => $loc['endByte'], 'endLine' => $loc['endLine'], 'endCol' => $loc['endCol'],
@@ -147,7 +147,7 @@ class TOGoS_TS1009_Parser_TEFParser
 
 	private function openImplicit( array $loc ) {
 		$this->cur = [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::TEF_ENTRY,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::TEF_ENTRY,
 			'children' => [], 'scope' => 'fileHeader',
 			'startByte' => $loc['startByte'], 'startLine' => $loc['startLine'], 'startCol' => $loc['startCol'],
 			'endByte' => $loc['endByte'], 'endLine' => $loc['endLine'], 'endCol' => $loc['endCol'],
@@ -202,7 +202,7 @@ class TOGoS_TS1009_Parser_TEFParser
 	private function addHeader( $key, $value, array $loc ) {
 		$this->ensureCur( $loc );
 		$this->cur['children'][] = [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::TEF_HEADER,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::TEF_HEADER,
 			'key' => $key, 'value' => $value,
 			'sourceLocation' => $loc,
 		];
@@ -213,7 +213,7 @@ class TOGoS_TS1009_Parser_TEFParser
 		$n = $this->cur === null ? 0 : count( $this->cur['children'] );
 		if( $n > 0 ) {
 			$i = $n - 1;
-			if( ( $this->cur['children'][$i]['classRef'] ?? '' ) === TOGoS_TS1009_Common_Nodetypes::TEF_HEADER ) {
+			if( ( $this->cur['children'][$i]['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::TEF_HEADER ) {
 				// spec v0.3.0 exact: newline + all-but-first whitespace char
 				$this->cur['children'][$i]['value'] .= "\n".substr( $text, 1 );
 				$s = &$this->cur['children'][$i]['sourceLocation'];
@@ -237,15 +237,15 @@ class TOGoS_TS1009_Parser_TEFParser
 		$second = strlen( $text ) > 1 ? substr( $text, 1, 1 ) : '';
 		if( $text === '#' || $second === ' ' || $second === "\t" || $second === '!' ) {
 			return [
-				'classRef' => TOGoS_TS1009_Common_Nodetypes::COMMENT,
+				'classRef' => TOGoS_TS1009_Common_NodeTypes::COMMENT,
 				'text' => substr( $text, 1 ), 'sourceLocation' => $loc,
 			];
 		}
 		if( !preg_match( '/^#([^\s]+)(?:[ \t]+(.*))?$/', $text, $m ) ) { // unreachable
-			return [ 'classRef' => TOGoS_TS1009_Common_Nodetypes::COMMENT, 'text' => substr( $text, 1 ) ];
+			return [ 'classRef' => TOGoS_TS1009_Common_NodeTypes::COMMENT, 'text' => substr( $text, 1 ) ];
 		}
 		return [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::TEF_DIRECTIVE,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::TEF_DIRECTIVE,
 			'name' => $m[1], 'value' => isset( $m[2] ) ? rtrim( $m[2] ) : '',
 			'sourceLocation' => $loc,
 		];
@@ -260,7 +260,7 @@ class TOGoS_TS1009_Parser_TEFParser
 	private function warn( $message, array $loc ) {
 		$this->ensureCur( $loc );
 		$this->cur['children'][] = [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::WARNING,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::WARNING,
 			'message' => $message, 'sourceLocation' => $loc,
 		];
 		$this->remember( $loc );
@@ -290,7 +290,7 @@ class TOGoS_TS1009_Parser_TEFParser
 		$end = $this->contentEnd;
 		$endByte = $trailing ? $end['endByte'] + 1 : $end['endByte'];
 		$this->cur['children'][] = [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::TEF_CONTENT,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::TEF_CONTENT,
 			'text' => $text,
 			'sourceLocation' => TOGoS_TS1009_Common_SourceLocation::create(
 				$this->sourceRef, $this->contentStart['startByte'], $this->contentStart['startLine'], $this->contentStart['startCol'],

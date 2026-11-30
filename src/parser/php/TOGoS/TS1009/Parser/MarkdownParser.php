@@ -116,7 +116,7 @@ class TOGoS_TS1009_Parser_MarkdownParser extends TOGoS_TS1009_Parser_BlockBuilde
 		$fence = $this->fence;
 		$this->fence = null;
 		$sourceRef = $fence['startLoc']['source'];
-		$node = [ 'classRef' => TOGoS_TS1009_Common_Nodetypes::CODE_BLOCK ];
+		$node = [ 'classRef' => TOGoS_TS1009_Common_NodeTypes::CODE_BLOCK ];
 		if( $fence['lang'] !== null && $fence['lang'] !== '' ) $node['language'] = $fence['lang'];
 
 		$text = implode( "\n", array_column( $fence['lines'], 'text' ) );
@@ -134,7 +134,7 @@ class TOGoS_TS1009_Parser_MarkdownParser extends TOGoS_TS1009_Parser_BlockBuilde
 				$endAbs, $last['loc']['startLine'], $endAbs - $last['loc']['startByte'] );
 		}
 		$node['children'] = [ [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::TEXT,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::TEXT,
 			'text' => $text,
 			'sourceLocation' => $textLoc,
 		] ];

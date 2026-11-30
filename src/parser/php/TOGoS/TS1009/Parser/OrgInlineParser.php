@@ -26,10 +26,10 @@ class TOGoS_TS1009_Parser_OrgInlineParser extends TOGoS_TS1009_Parser_InlinePars
 
 	protected static function emType( $delim ) {
 		return [
-			'*' => TOGoS_TS1009_Common_Nodetypes::STRONG,
-			'/' => TOGoS_TS1009_Common_Nodetypes::EMPHASIS,
-			'_' => TOGoS_TS1009_Common_Nodetypes::UNDERLINE,
-			'+' => TOGoS_TS1009_Common_Nodetypes::STRIKE_THROUGH,
+			'*' => TOGoS_TS1009_Common_NodeTypes::STRONG,
+			'/' => TOGoS_TS1009_Common_NodeTypes::EMPHASIS,
+			'_' => TOGoS_TS1009_Common_NodeTypes::UNDERLINE,
+			'+' => TOGoS_TS1009_Common_NodeTypes::STRIKE_THROUGH,
 		][$delim];
 	}
 }

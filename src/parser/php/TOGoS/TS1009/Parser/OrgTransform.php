@@ -29,17 +29,17 @@ class TOGoS_TS1009_Parser_OrgTransform
 	];
 	// classRefs an affiliated run may land on (never Sections/headings).
 	private const TARGETS = [
-		TOGoS_TS1009_Common_Nodetypes::TABLE,
-		TOGoS_TS1009_Common_Nodetypes::PARAGRAPH,
-		TOGoS_TS1009_Common_Nodetypes::CODE_BLOCK,
-		TOGoS_TS1009_Common_Nodetypes::ORG_LITERAL,
+		TOGoS_TS1009_Common_NodeTypes::TABLE,
+		TOGoS_TS1009_Common_NodeTypes::PARAGRAPH,
+		TOGoS_TS1009_Common_NodeTypes::CODE_BLOCK,
+		TOGoS_TS1009_Common_NodeTypes::ORG_LITERAL,
 	];
 	// classRefs whose 'children' are a block list to recurse into.
 	private const CONTAINERS = [
-		TOGoS_TS1009_Common_Nodetypes::DOCUMENT,
-		TOGoS_TS1009_Common_Nodetypes::FRAGMENT,
-		TOGoS_TS1009_Common_Nodetypes::SECTION,
-		TOGoS_TS1009_Common_Nodetypes::ITEM,
+		TOGoS_TS1009_Common_NodeTypes::DOCUMENT,
+		TOGoS_TS1009_Common_NodeTypes::FRAGMENT,
+		TOGoS_TS1009_Common_NodeTypes::SECTION,
+		TOGoS_TS1009_Common_NodeTypes::ITEM,
 	];
 
 	/** @return array a copy of $tree with directives associated. */
@@ -102,7 +102,7 @@ class TOGoS_TS1009_Parser_OrgTransform
 					$anchor = $aa[count( $aa ) - 1];
 				}
 				if( $pending === [] && $last !== null
-					&& ( $last['classRef'] ?? '' ) === TOGoS_TS1009_Common_Nodetypes::TABLE
+					&& ( $last['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::TABLE
 					&& self::adjacent( $anchor, $node ) ) {
 					$last['affiliatedAfter'] = array_merge( $last['affiliatedAfter'] ?? [], [ $node ] );
 					$out[count( $out ) - 1] = $last;
@@ -129,7 +129,7 @@ class TOGoS_TS1009_Parser_OrgTransform
 
 	/** Keyword match; patterns ending in '*' are prefixes (ATTR_*). */
 	private static function isKeyword( array $node, array $keywords ) {
-		if( ( $node['classRef'] ?? '' ) !== TOGoS_TS1009_Common_Nodetypes::ORG_DIRECTIVE ) return false;
+		if( ( $node['classRef'] ?? '' ) !== TOGoS_TS1009_Common_NodeTypes::ORG_DIRECTIVE ) return false;
 		$kw = strtoupper( $node['keyword'] ?? '' );
 		foreach( $keywords as $pattern ) {
 			if( substr( $pattern, -1 ) === '*' ) {
@@ -152,8 +152,8 @@ class TOGoS_TS1009_Parser_OrgTransform
 		$first = $directives[0]['sourceLocation'] ?? null;
 		$last = $directives[count( $directives ) - 1]['sourceLocation'] ?? null;
 		$node = [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::METADATA,
-			'flavor' => TOGoS_TS1009_Common_Nodetypes::FLAVOR_ORG_HEADER,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::METADATA,
+			'flavor' => TOGoS_TS1009_Common_NodeTypes::FLAVOR_ORG_HEADER,
 			'children' => $directives,
 		];
 		if( $first !== null && $last !== null ) {

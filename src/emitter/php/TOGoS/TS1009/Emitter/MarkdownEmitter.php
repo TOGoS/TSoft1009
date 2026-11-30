@@ -6,7 +6,7 @@
  * Canonicalization notes: one blank line between blocks; list markers
  * preserved with two-space nesting indent; block children of Items are
  * indented continuation lines (a CodeBlock in an Item must STAY a fence —
- * Nodetypes::isInline is the filter, never an "except Item" blacklist);
+ * NodeTypes::isInline is the filter, never an "except Item" blacklist);
  * fence character/length are chosen so interior fence-looking lines can't
  * terminate early (~~~ when content holds ```) and interior text is emitted
  * verbatim (no trimming — "```\nx\n\n```" must reparse identically); links
@@ -25,7 +25,7 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 
 	private static function block( array $node, $depth ) {
 		// Warnings are tree annotations, not content (see Emitter_OrgEmitter).
-		if( ( $node['classRef'] ?? '' ) === TOGoS_TS1009_Common_Nodetypes::WARNING ) return null;
+		if( ( $node['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::WARNING ) return null;
 		// Affiliated directives glue to the body without a blank line
 		// (see Emitter_OrgEmitter::block).
 		$body = self::blockBody( $node, $depth );
@@ -48,10 +48,10 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 
 	private static function blockBody( array $node, $depth ) {
 		switch( $node['classRef'] ?? '' ) {
-			case TOGoS_TS1009_Common_Nodetypes::SECTION:
+			case TOGoS_TS1009_Common_NodeTypes::SECTION:
 				$parts = [];
 				foreach( $node['children'] ?? [] as $child ) {
-					if( ( $child['classRef'] ?? '' ) === TOGoS_TS1009_Common_Nodetypes::HEADLINE ) {
+					if( ( $child['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::HEADLINE ) {
 						$parts[] = self::headingLine( $child );
 					} else {
 						$block = self::block( $child, 0 );
@@ -59,17 +59,17 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 					}
 				}
 				return $parts === [] ? null : implode( "\n\n", $parts );
-			case TOGoS_TS1009_Common_Nodetypes::PARAGRAPH:
+			case TOGoS_TS1009_Common_NodeTypes::PARAGRAPH:
 				$text = self::inlineLine( $node );
 				return $text === '' ? null : $text;
-			case TOGoS_TS1009_Common_Nodetypes::ITEM:
+			case TOGoS_TS1009_Common_NodeTypes::ITEM:
 				$head = str_repeat( '  ', $depth ).( $node['marker'] ?? '-' ).' ';
 				if( isset( $node['checkbox'] ) ) $head .= '['.$node['checkbox'].'] ';
 				$text = self::inlineLine( $node );
 				$lines = [ $text === '' ? rtrim( $head ) : $head.$text ];
 				foreach( $node['children'] ?? [] as $child ) {
-					if( TOGoS_TS1009_Common_Nodetypes::isInline( $child['classRef'] ?? '' ) ) continue;
-					$block = ( $child['classRef'] ?? '' ) === TOGoS_TS1009_Common_Nodetypes::ITEM
+					if( TOGoS_TS1009_Common_NodeTypes::isInline( $child['classRef'] ?? '' ) ) continue;
+					$block = ( $child['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::ITEM
 						? self::block( $child, $depth + 1 )
 						: self::block( $child, 0 );
 					if( $block === null ) continue;
@@ -77,14 +77,14 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 					foreach( explode( "\n", $block ) as $l ) $lines[] = $pad.$l;
 				}
 				return implode( "\n", $lines );
-			case TOGoS_TS1009_Common_Nodetypes::HORIZONTAL_RULE:
+			case TOGoS_TS1009_Common_NodeTypes::HORIZONTAL_RULE:
 				return $node['text']; // verbatim
-			case TOGoS_TS1009_Common_Nodetypes::CODE_BLOCK:
+			case TOGoS_TS1009_Common_NodeTypes::CODE_BLOCK:
 				return self::fence( $node );
-			case TOGoS_TS1009_Common_Nodetypes::TABLE:
+			case TOGoS_TS1009_Common_NodeTypes::TABLE:
 				$lines = [];
 				foreach( $node['children'] as $row ) {
-					if( ( $row['classRef'] ?? '' ) === TOGoS_TS1009_Common_Nodetypes::TABLE_SEPARATOR ) {
+					if( ( $row['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::TABLE_SEPARATOR ) {
 						$lines[] = $row['text'];
 					} else {
 						$lines[] = '| '.implode( ' | ', array_map( function ( $c ) {
@@ -98,13 +98,13 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 			// md files); comments become HTML comments; #+ lines stay literal.
 			// Indented padding when nested in items is fine: the org parser
 			// accepts leading whitespace on #+ lines (pickle round 4).
-			case TOGoS_TS1009_Common_Nodetypes::COMMENT:
+			case TOGoS_TS1009_Common_NodeTypes::COMMENT:
 				return '<!--'.trim( $node['text'] ).'-->';
-			case TOGoS_TS1009_Common_Nodetypes::ORG_DIRECTIVE:
+			case TOGoS_TS1009_Common_NodeTypes::ORG_DIRECTIVE:
 				return '#+'.$node['keyword'].( isset( $node['value'] ) ? ': '.$node['value'] : '' );
-			case TOGoS_TS1009_Common_Nodetypes::METADATA:
+			case TOGoS_TS1009_Common_NodeTypes::METADATA:
 				return self::metadataLines( $node );
-			case TOGoS_TS1009_Common_Nodetypes::ORG_LITERAL:
+			case TOGoS_TS1009_Common_NodeTypes::ORG_LITERAL:
 				$out = $node['open'];
 				if( $node['text'] !== '' ) $out .= "\n".$node['text'];
 				if( $node['close'] !== '' ) $out .= "\n".$node['close'];
@@ -142,7 +142,7 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 	private static function codeText( array $node ) {
 		$out = '';
 		foreach( $node['children'] ?? [] as $child ) {
-			if( ( $child['classRef'] ?? '' ) === TOGoS_TS1009_Common_Nodetypes::TEXT ) $out .= $child['text'];
+			if( ( $child['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::TEXT ) $out .= $child['text'];
 		}
 		return $out;
 	}
@@ -151,7 +151,7 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 	private static function inline( array $node ) {
 		$out = '';
 		foreach( $node['children'] ?? [] as $child ) {
-			if( TOGoS_TS1009_Common_Nodetypes::isInline( $child['classRef'] ?? '' ) ) {
+			if( TOGoS_TS1009_Common_NodeTypes::isInline( $child['classRef'] ?? '' ) ) {
 				$out .= self::inlineChild( $child );
 			}
 		}
@@ -160,19 +160,19 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 
 	private static function inlineChild( array $child ) {
 		$classRef = $child['classRef'] ?? '';
-		if( $classRef === TOGoS_TS1009_Common_Nodetypes::TEXT ) return $child['text'] ?? '';
-		if( $classRef === TOGoS_TS1009_Common_Nodetypes::LINE_BREAK ) return "\\\n";
+		if( $classRef === TOGoS_TS1009_Common_NodeTypes::TEXT ) return $child['text'] ?? '';
+		if( $classRef === TOGoS_TS1009_Common_NodeTypes::LINE_BREAK ) return "\\\n";
 		$body = self::inline( $child );
 		$url = $child['url'] ?? '';
-		if( $classRef === TOGoS_TS1009_Common_Nodetypes::LINK ) return '['.$body.']('.$url.')';
-		if( $classRef === TOGoS_TS1009_Common_Nodetypes::IMAGE ) return '!['.$body.']('.$url.')';
+		if( $classRef === TOGoS_TS1009_Common_NodeTypes::LINK ) return '['.$body.']('.$url.')';
+		if( $classRef === TOGoS_TS1009_Common_NodeTypes::IMAGE ) return '!['.$body.']('.$url.')';
 		if( $body === '' ) return '';
 		switch( $classRef ) {
-			case TOGoS_TS1009_Common_Nodetypes::STRONG: return '**'.$body.'**';
-			case TOGoS_TS1009_Common_Nodetypes::EMPHASIS: return '*'.$body.'*';
-			case TOGoS_TS1009_Common_Nodetypes::UNDERLINE: return '_'.$body.'_'; // degrades to emphasis on reparse
-			case TOGoS_TS1009_Common_Nodetypes::STRIKE_THROUGH: return '~~'.$body.'~~';
-			case TOGoS_TS1009_Common_Nodetypes::CODE_SPAN: return '`'.$body.'`';
+			case TOGoS_TS1009_Common_NodeTypes::STRONG: return '**'.$body.'**';
+			case TOGoS_TS1009_Common_NodeTypes::EMPHASIS: return '*'.$body.'*';
+			case TOGoS_TS1009_Common_NodeTypes::UNDERLINE: return '_'.$body.'_'; // degrades to emphasis on reparse
+			case TOGoS_TS1009_Common_NodeTypes::STRIKE_THROUGH: return '~~'.$body.'~~';
+			case TOGoS_TS1009_Common_NodeTypes::CODE_SPAN: return '`'.$body.'`';
 			default: return $body;
 		}
 	}

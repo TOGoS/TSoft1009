@@ -37,6 +37,12 @@ Project-specific rules:
 - Long-term notes and thoughts for future agents go in `AGENT-DEVLOG.md`
   (free-form, survives history squashing); README's status stays a short
   paragraph — change-by-change detail belongs in commit messages.
+- **Descriptive class names** (architect ruling, applied across four
+  renames): acronyms stay uppercase (`HTML`, `TEF`, `JSON`), words are not
+  abbreviated (`Markdown`, not `Md`), every compound word capitalizes
+  fully (`NodeTypes`, not `Nodetypes`), and role-bearing classes end in
+  their role (`OrgParser`, `TEFEmitter`) — the package prefix alone is
+  not considered descriptive.
 - Streaming discipline: invokable stages, downstream stored at construction,
   `null` end-of-input forwarded exactly once after flushing buffers (see
   push-sinks.md).

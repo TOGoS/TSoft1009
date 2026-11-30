@@ -827,3 +827,11 @@ path: 17/17 fixpoint, 2 warnings, 4176/2203 confirmed. Lint 41.
 NOTE: README reviewer ran against pre-rename HEAD 8d6a014; its
 class-name references were translated during the rewrite, and its
 line-based findings applied to the new file wholesale.
+
+## 2026-11-29 - Nodetypes -> NodeTypes - Master Qwen (Qwen3.8 Flash)
+
+Fourth casing correction by the architect (after Tef->TEF, Html->HTML /
+Md->Markdown, XParser/XEmitter): compound class names capitalize each
+word, so TOGoS_TS1009_Common_NodeTypes (file moved; all refs sed'd;
+vocab had none). Devlog mentions above keep the old spelling per the
+append-only-prose convention.

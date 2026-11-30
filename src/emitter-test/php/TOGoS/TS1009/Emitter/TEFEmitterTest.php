@@ -115,7 +115,7 @@ class TOGoS_TS1009_Emitter_TEFEmitterTest extends TOGoS_SimplerTest_TestCase
 		// entry bodies are the org-parser feed: spot-check one fixes there
 		foreach( $t1['children'] as $e ) {
 			foreach( $e['children'] ?? [] as $c ) {
-				if( ( $c['classRef'] ?? '' ) === TOGoS_TS1009_Common_Nodetypes::TEF_CONTENT
+				if( ( $c['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::TEF_CONTENT
 					&& strpos( $c['text'], 'Wow today' ) !== false ) {
 					$o = TOGoS_TS1009_Parser_OrgParser::parse( $c['text'], 'ks.tef#body' );
 					$x = (string)TOGoS_TS1009_Emitter_OrgEmitter::format( $o );

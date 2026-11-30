@@ -19,12 +19,12 @@ class TOGoS_TS1009_Emitter_HTMLEmitter
 	/** @return Nife_Blob HTML for the given root node array. */
 	public static function format( array $root ) {
 		$classRef = $root['classRef'] ?? '';
-		if( $classRef === TOGoS_TS1009_Common_Nodetypes::DOCUMENT ) {
+		if( $classRef === TOGoS_TS1009_Common_NodeTypes::DOCUMENT ) {
 			$inner = self::children( $root['children'] ?? [] );
 			return new Nife_StringBlob( "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n</head>\n<body>\n"
 				.$inner."\n</body>\n</html>" );
 		}
-		if( $classRef === TOGoS_TS1009_Common_Nodetypes::FRAGMENT ) {
+		if( $classRef === TOGoS_TS1009_Common_NodeTypes::FRAGMENT ) {
 			return new Nife_StringBlob( self::children( $root['children'] ?? [] ) );
 		}
 		// Any other root is just a node: same degradation rules as blocks.
@@ -36,7 +36,7 @@ class TOGoS_TS1009_Emitter_HTMLEmitter
 		$out = [];
 		$pendingItems = [];
 		foreach( $nodes as $node ) {
-			if( ( $node['classRef'] ?? '' ) === TOGoS_TS1009_Common_Nodetypes::ITEM ) {
+			if( ( $node['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::ITEM ) {
 				$pendingItems[] = self::item( $node );
 				continue;
 			}
@@ -66,7 +66,7 @@ class TOGoS_TS1009_Emitter_HTMLEmitter
 	private static function codeText( array $node ) {
 		$out = '';
 		foreach( $node['children'] ?? [] as $child ) {
-			if( ( $child['classRef'] ?? '' ) === TOGoS_TS1009_Common_Nodetypes::TEXT ) $out .= $child['text'];
+			if( ( $child['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::TEXT ) $out .= $child['text'];
 		}
 		return $out;
 	}
@@ -78,12 +78,12 @@ class TOGoS_TS1009_Emitter_HTMLEmitter
 	 */
 	private static function blockChildren( array $node ) {
 		return array_values( array_filter( $node['children'] ?? [], function ( $child ) {
-			return !TOGoS_TS1009_Common_Nodetypes::isInline( $child['classRef'] ?? '' );
+			return !TOGoS_TS1009_Common_NodeTypes::isInline( $child['classRef'] ?? '' );
 		} ) );
 	}
 
 	private static function block( array $node ) {
-		if( ( $node['classRef'] ?? '' ) === TOGoS_TS1009_Common_Nodetypes::WARNING ) {
+		if( ( $node['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::WARNING ) {
 			return '<div class="c15005-warning" data-location="'
 				. self::escape( TOGoS_TS1009_Common_SourceLocation::toString( $node['sourceLocation'] ?? [] ) )
 				. '">' . self::escape( $node['message'] ?? 'warning' ) . '</div>';
@@ -109,26 +109,26 @@ class TOGoS_TS1009_Emitter_HTMLEmitter
 	private static function blockBody( array $node ) {
 		$classRef = $node['classRef'] ?? '';
 		switch( $classRef ) {
-			case TOGoS_TS1009_Common_Nodetypes::TEXT:
+			case TOGoS_TS1009_Common_NodeTypes::TEXT:
 				return self::escape( $node['text'] ?? '' ); // stray block-level Text
-			case TOGoS_TS1009_Common_Nodetypes::SECTION:
+			case TOGoS_TS1009_Common_NodeTypes::SECTION:
 				return "<section>\n".self::children( $node['children'] ?? [] )."\n</section>";
-			case TOGoS_TS1009_Common_Nodetypes::HEADLINE:
+			case TOGoS_TS1009_Common_NodeTypes::HEADLINE:
 				$level = max( 1, min( 6, (int)( $node['level'] ?? 1 ) ) );
 				return "<h$level>".self::inline( $node )."</h$level>";
-			case TOGoS_TS1009_Common_Nodetypes::PARAGRAPH:
+			case TOGoS_TS1009_Common_NodeTypes::PARAGRAPH:
 				return '<p>'.self::inline( $node ).'</p>';
-			case TOGoS_TS1009_Common_Nodetypes::CODE_BLOCK:
+			case TOGoS_TS1009_Common_NodeTypes::CODE_BLOCK:
 				$cls = isset( $node['language'] ) && $node['language'] !== ''
 					? ' class="language-'.self::escape( $node['language'] ).'"' : '';
 				return '<pre><code'.$cls.'>'.self::escape( self::codeText( $node ) ).'</code></pre>';
-			case TOGoS_TS1009_Common_Nodetypes::TABLE:
+			case TOGoS_TS1009_Common_NodeTypes::TABLE:
 				// Group rows by separators; emit one <tbody> per NON-EMPTY
 				// group (a leading/duplicate/trailing separator must not
 				// create an empty <tbody>, which HTML disallows).
 				$groups = [ [] ];
 				foreach( $node['children'] as $row ) {
-					if( ( $row['classRef'] ?? '' ) === TOGoS_TS1009_Common_Nodetypes::TABLE_SEPARATOR ) {
+					if( ( $row['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::TABLE_SEPARATOR ) {
 						$groups[] = [];
 						continue;
 					}
@@ -141,16 +141,16 @@ class TOGoS_TS1009_Emitter_HTMLEmitter
 				$tbodies = [];
 				foreach( $groups as $g ) if( $g !== [] ) $tbodies[] = "<tbody>\n" . implode( "\n", $g ) . "\n</tbody>";
 				return "<table>\n" . implode( "\n", $tbodies ) . "\n</table>";
-			case TOGoS_TS1009_Common_Nodetypes::COMMENT:
+			case TOGoS_TS1009_Common_NodeTypes::COMMENT:
 				return self::comment( trim( $node['text'] ?? '' ) );
-			case TOGoS_TS1009_Common_Nodetypes::HORIZONTAL_RULE:
+			case TOGoS_TS1009_Common_NodeTypes::HORIZONTAL_RULE:
 				return '<hr>';
-			case TOGoS_TS1009_Common_Nodetypes::ORG_DIRECTIVE:
+			case TOGoS_TS1009_Common_NodeTypes::ORG_DIRECTIVE:
 				return self::directiveComment( $node );
-			case TOGoS_TS1009_Common_Nodetypes::METADATA:
+			case TOGoS_TS1009_Common_NodeTypes::METADATA:
 				$cs = [];
 				foreach( $node['children'] ?? [] as $d ) {
-					if( ( $d['classRef'] ?? '' ) === TOGoS_TS1009_Common_Nodetypes::PROPERTY ) {
+					if( ( $d['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::PROPERTY ) {
 						$cs[] = self::comment( TOGoS_TS1009_Emitter_OrgEmitter::drawerEntryLine( $d ) );
 					} else {
 						$cs[] = self::directiveComment( $d );
@@ -162,10 +162,10 @@ class TOGoS_TS1009_Emitter_HTMLEmitter
 					$attrs .= ' data-flavor="' . self::escape( $node['flavor'] ) . '"';
 				}
 				return '<header' . $attrs . '>' . implode( "\n", $cs ) . '</header>';
-			case TOGoS_TS1009_Common_Nodetypes::ORG_LITERAL:
+			case TOGoS_TS1009_Common_NodeTypes::ORG_LITERAL:
 				$open = $node['open'] ?? '';
 				$close = $node['close'] ?? '';
-				$out = '<div data-classref="' . self::escape( TOGoS_TS1009_Common_Nodetypes::ORG_LITERAL ) . '">';
+				$out = '<div data-classref="' . self::escape( TOGoS_TS1009_Common_NodeTypes::ORG_LITERAL ) . '">';
 				if( $open !== '' ) $out .= self::comment( $open ) . "\n";
 				$out .= '<pre>' . self::escape( $node['text'] ?? '' ) . '</pre>';
 				if( $close !== '' ) $out .= self::comment( $close );
@@ -182,7 +182,7 @@ class TOGoS_TS1009_Emitter_HTMLEmitter
 	private static function inline( array $node ) {
 		$out = '';
 		foreach( $node['children'] ?? [] as $child ) {
-			if( TOGoS_TS1009_Common_Nodetypes::isInline( $child['classRef'] ?? '' ) ) {
+			if( TOGoS_TS1009_Common_NodeTypes::isInline( $child['classRef'] ?? '' ) ) {
 				$out .= self::inlineChild( $child );
 			}
 		}
@@ -191,20 +191,20 @@ class TOGoS_TS1009_Emitter_HTMLEmitter
 
 	private static function inlineChild( array $child ) {
 		$classRef = $child['classRef'] ?? '';
-		if( $classRef === TOGoS_TS1009_Common_Nodetypes::TEXT ) {
+		if( $classRef === TOGoS_TS1009_Common_NodeTypes::TEXT ) {
 			return self::escape( $child['text'] ?? '' );
 		}
-		if( $classRef === TOGoS_TS1009_Common_Nodetypes::LINE_BREAK ) return "<br>\n";
+		if( $classRef === TOGoS_TS1009_Common_NodeTypes::LINE_BREAK ) return "<br>\n";
 		$body = self::inline( $child );
 		switch( $classRef ) {
-			case TOGoS_TS1009_Common_Nodetypes::STRONG: return '<strong>' . $body . '</strong>';
-			case TOGoS_TS1009_Common_Nodetypes::EMPHASIS: return '<em>' . $body . '</em>';
-			case TOGoS_TS1009_Common_Nodetypes::UNDERLINE: return '<u>' . $body . '</u>';
-			case TOGoS_TS1009_Common_Nodetypes::STRIKE_THROUGH: return '<del>' . $body . '</del>';
-			case TOGoS_TS1009_Common_Nodetypes::CODE_SPAN: return '<code>' . $body . '</code>';
-			case TOGoS_TS1009_Common_Nodetypes::LINK:
+			case TOGoS_TS1009_Common_NodeTypes::STRONG: return '<strong>' . $body . '</strong>';
+			case TOGoS_TS1009_Common_NodeTypes::EMPHASIS: return '<em>' . $body . '</em>';
+			case TOGoS_TS1009_Common_NodeTypes::UNDERLINE: return '<u>' . $body . '</u>';
+			case TOGoS_TS1009_Common_NodeTypes::STRIKE_THROUGH: return '<del>' . $body . '</del>';
+			case TOGoS_TS1009_Common_NodeTypes::CODE_SPAN: return '<code>' . $body . '</code>';
+			case TOGoS_TS1009_Common_NodeTypes::LINK:
 				return '<a href="' . self::escape( $child['url'] ?? '' ) . '">' . $body . '</a>';
-			case TOGoS_TS1009_Common_Nodetypes::IMAGE:
+			case TOGoS_TS1009_Common_NodeTypes::IMAGE:
 				return '<img src="' . self::escape( $child['url'] ?? '' ) . '" alt="' . $body . '">';
 			default: return $body; // unknown inline unwraps rather than vanishing
 		}

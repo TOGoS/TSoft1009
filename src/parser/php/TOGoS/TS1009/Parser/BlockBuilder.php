@@ -106,7 +106,7 @@ abstract class TOGoS_TS1009_Parser_BlockBuilder
 	protected function startDocumentIfNeeded() {
 		if( $this->docStarted ) return;
 		$this->docStarted = true;
-		$this->emitNode( TOGoS_TS1009_Common_Events::OPEN, [ 'classRef' => TOGoS_TS1009_Common_Nodetypes::DOCUMENT ] );
+		$this->emitNode( TOGoS_TS1009_Common_Events::OPEN, [ 'classRef' => TOGoS_TS1009_Common_NodeTypes::DOCUMENT ] );
 	}
 
 	protected function endDocument() {
@@ -123,9 +123,9 @@ abstract class TOGoS_TS1009_Parser_BlockBuilder
 			$this->closeSection();
 		}
 		$this->sections[] = [ 'level' => $level, 'startLoc' => $loc, 'endLoc' => $loc ];
-		$this->emitNode( TOGoS_TS1009_Common_Events::OPEN, [ 'classRef' => TOGoS_TS1009_Common_Nodetypes::SECTION ] );
+		$this->emitNode( TOGoS_TS1009_Common_Events::OPEN, [ 'classRef' => TOGoS_TS1009_Common_NodeTypes::SECTION ] );
 		$this->emitNode( TOGoS_TS1009_Common_Events::OPEN_CLOSE, [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::HEADLINE,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::HEADLINE,
 			'level' => $level,
 			'children' => $titlePart['text'] === '' ? [] : $this->inlineNodes( [ $titlePart ] ),
 			'sourceLocation' => $loc,
@@ -148,7 +148,7 @@ abstract class TOGoS_TS1009_Parser_BlockBuilder
 		$this->finishLineContent();
 		$this->closeItems();
 		$this->emitNode( TOGoS_TS1009_Common_Events::OPEN_CLOSE, [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::HORIZONTAL_RULE,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::HORIZONTAL_RULE,
 			'text' => $text,
 			'sourceLocation' => $loc,
 		] );
@@ -176,7 +176,7 @@ abstract class TOGoS_TS1009_Parser_BlockBuilder
 			'startLoc' => $loc, 'endLoc' => $loc,
 		];
 		$attrs = [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::ITEM,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::ITEM,
 			'marker' => $marker,
 			'sourceLocation' => $loc,
 		];
@@ -245,7 +245,7 @@ abstract class TOGoS_TS1009_Parser_BlockBuilder
 		$first = $this->paraParts[0];
 		$last = $this->paraParts[count( $this->paraParts ) - 1];
 		$this->emitNode( TOGoS_TS1009_Common_Events::OPEN_CLOSE, [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::PARAGRAPH,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::PARAGRAPH,
 			'children' => $this->inlineNodes( $this->paraParts ),
 			'sourceLocation' => $this->mergeLoc( $this->partLoc( $first ), $this->partLoc( $last ) ),
 		] );
@@ -301,14 +301,14 @@ abstract class TOGoS_TS1009_Parser_BlockBuilder
 		}
 		if( $isSeparator ) {
 			$this->table['rows'][] = [
-				'classRef' => TOGoS_TS1009_Common_Nodetypes::TABLE_SEPARATOR,
+				'classRef' => TOGoS_TS1009_Common_NodeTypes::TABLE_SEPARATOR,
 				'text' => $raw, 'sourceLocation' => $loc,
 			];
 		} else {
 			$cells = [];
 			foreach( $slots as $slot ) $cells[] = $this->cell( $slot[0], $loc, $slot[1] );
 			$this->table['rows'][] = [
-				'classRef' => TOGoS_TS1009_Common_Nodetypes::TABLE_ROW,
+				'classRef' => TOGoS_TS1009_Common_NodeTypes::TABLE_ROW,
 				'children' => $cells, 'sourceLocation' => $loc,
 			];
 		}
@@ -322,7 +322,7 @@ abstract class TOGoS_TS1009_Parser_BlockBuilder
 		$abs = $loc['startByte'] + $lineOffset + $lead;
 		$text = trim( $rawCell, " \t" );
 		return [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::TABLE_CELL,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::TABLE_CELL,
 			'text' => $text,
 			'sourceLocation' => TOGoS_TS1009_Common_SourceLocation::create(
 				$loc['source'], $abs, $loc['startLine'], $abs - $loc['startByte'],
@@ -335,7 +335,7 @@ abstract class TOGoS_TS1009_Parser_BlockBuilder
 		$table = $this->table;
 		$this->table = null;
 		$this->emitNode( TOGoS_TS1009_Common_Events::OPEN_CLOSE, [
-			'classRef' => TOGoS_TS1009_Common_Nodetypes::TABLE,
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::TABLE,
 			'children' => $table['rows'],
 			'sourceLocation' => $this->mergeLoc( $table['startLoc'], $table['lastLoc'] ),
 		] );
@@ -380,7 +380,7 @@ abstract class TOGoS_TS1009_Parser_BlockBuilder
 			$b = $p['breakByte'];
 			$loc = $p['loc'];
 			$nodes[] = [
-				'classRef' => TOGoS_TS1009_Common_Nodetypes::LINE_BREAK,
+				'classRef' => TOGoS_TS1009_Common_NodeTypes::LINE_BREAK,
 				'sourceLocation' => TOGoS_TS1009_Common_SourceLocation::create(
 					$loc['source'], $b, $loc['startLine'], $b - $loc['startByte'],
 					$b + 1, $loc['startLine'], $b + 1 - $loc['startByte'] ),

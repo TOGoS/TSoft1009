@@ -29,7 +29,7 @@ class TOGoS_TS1009_Common_Diagnostics
 	}
 
 	private static function walk( array $node, array &$found ) {
-		if( ( $node['classRef'] ?? '' ) === TOGoS_TS1009_Common_Nodetypes::WARNING ) {
+		if( ( $node['classRef'] ?? '' ) === TOGoS_TS1009_Common_NodeTypes::WARNING ) {
 			$found[] = $node;
 			return;
 		}

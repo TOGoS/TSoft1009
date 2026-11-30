@@ -32,7 +32,7 @@ class TOGoS_TS1009_Emitter_TEFEmitter
 		$entries = $document['children'] ?? [];
 		$n = count( $entries );
 		foreach( $entries as $i => $entry ) {
-			if( ( $entry['classRef'] ?? '' ) !== TOGoS_TS1009_Common_Nodetypes::TEF_ENTRY ) continue;
+			if( ( $entry['classRef'] ?? '' ) !== TOGoS_TS1009_Common_NodeTypes::TEF_ENTRY ) continue;
 			$out .= self::entry( $entry, $i < $n - 1 );
 		}
 		return new Nife_StringBlob( $out );
@@ -49,19 +49,19 @@ class TOGoS_TS1009_Emitter_TEFEmitter
 		$content = null;
 		foreach( $entry['children'] ?? [] as $child ) {
 			$classRef = $child['classRef'] ?? '';
-			if( $classRef === TOGoS_TS1009_Common_Nodetypes::TEF_CONTENT ) { $content = $child; continue; }
-			if( $classRef === TOGoS_TS1009_Common_Nodetypes::WARNING ) continue;
-			if( $classRef === TOGoS_TS1009_Common_Nodetypes::COMMENT ) {
+			if( $classRef === TOGoS_TS1009_Common_NodeTypes::TEF_CONTENT ) { $content = $child; continue; }
+			if( $classRef === TOGoS_TS1009_Common_NodeTypes::WARNING ) continue;
+			if( $classRef === TOGoS_TS1009_Common_NodeTypes::COMMENT ) {
 				$out .= '#'.$child['text']."\n";
 				continue;
 			}
-			if( $classRef === TOGoS_TS1009_Common_Nodetypes::TEF_DIRECTIVE ) {
+			if( $classRef === TOGoS_TS1009_Common_NodeTypes::TEF_DIRECTIVE ) {
 				$out .= '#'.$child['name'];
 				if( ( $child['value'] ?? '' ) !== '' ) $out .= ' '.$child['value'];
 				$out .= "\n";
 				continue;
 			}
-			if( $classRef === TOGoS_TS1009_Common_Nodetypes::TEF_HEADER ) {
+			if( $classRef === TOGoS_TS1009_Common_NodeTypes::TEF_HEADER ) {
 				$parts = explode( "\n", $child['value'] );
 				$key = $child['key'];
 				if( substr( $key, 0, 1 ) === '=' ) $key = '='.$key; // escape

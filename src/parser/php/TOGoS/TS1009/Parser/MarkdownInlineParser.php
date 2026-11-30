@@ -21,11 +21,11 @@ class TOGoS_TS1009_Parser_MarkdownInlineParser extends TOGoS_TS1009_Parser_Inlin
 
 	protected static function emType( $delim ) {
 		return [
-			'**' => TOGoS_TS1009_Common_Nodetypes::STRONG,
-			'__' => TOGoS_TS1009_Common_Nodetypes::STRONG,
-			'~~' => TOGoS_TS1009_Common_Nodetypes::STRIKE_THROUGH,
-			'*' => TOGoS_TS1009_Common_Nodetypes::EMPHASIS,
-			'_' => TOGoS_TS1009_Common_Nodetypes::EMPHASIS,
+			'**' => TOGoS_TS1009_Common_NodeTypes::STRONG,
+			'__' => TOGoS_TS1009_Common_NodeTypes::STRONG,
+			'~~' => TOGoS_TS1009_Common_NodeTypes::STRIKE_THROUGH,
+			'*' => TOGoS_TS1009_Common_NodeTypes::EMPHASIS,
+			'_' => TOGoS_TS1009_Common_NodeTypes::EMPHASIS,
 		][$delim];
 	}
 }

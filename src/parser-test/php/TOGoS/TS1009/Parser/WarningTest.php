@@ -17,7 +17,7 @@ class TOGoS_TS1009_Parser_WarningTest extends TOGoS_SimplerTest_TestCase
 
 	private function refs( $nodes ) {
 		return array_map( function ( $n ) {
-			return str_replace( TOGoS_TS1009_Common_Nodetypes::SPACE.'NodeType:', '', $n['classRef'] );
+			return str_replace( TOGoS_TS1009_Common_NodeTypes::SPACE.'NodeType:', '', $n['classRef'] );
 		}, $nodes );
 	}
 
