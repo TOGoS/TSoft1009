@@ -94,6 +94,31 @@ class TOGoS_TS1009_Parser_MarkdownParserTest extends TOGoS_SimplerTest_TestCase
 		$this->assertSame( 'http://u', $doc['children'][0]['children'][0]['url'] );
 	}
 
+	public function testBalancedParensInDestinations() {
+		// CommonMark rule: parens are URL chars; the destination ends at
+		// the BALANCED close, not the first one (javascript:alert(1) et al)
+		$doc = $this->parse( "[x](javascript:alert(1)) and [y](foo(bar)baz)\n" );
+		$kids = $doc['children'][0]['children'];
+		$this->assertSame( [ 'Link', 'Text', 'Link' ], $this->refs( $kids ) );
+		$this->assertSame( 'javascript:alert(1)', $kids[0]['url'] );
+		$this->assertSame( 'foo(bar)baz', $kids[2]['url'] );
+	}
+
+	public function testEscapesAndAngleDestinations() {
+		$doc = $this->parse( "[z](a\\)b) [q](<a b>) [w](x\\)y(z))\n" );
+		$kids = $doc['children'][0]['children'];
+		$this->assertSame( 'a)b', $kids[0]['url'], 'escaped paren, balanced close' );
+		$this->assertSame( 'a b', $kids[2]['url'], 'angle-bracket form allows spaces' );
+		$this->assertSame( 'x)y(z)', $kids[4]['url'], 'escape then balanced pair' );
+	}
+
+	public function testNestedBracketsInLinkLabel() {
+		$doc = $this->parse( "[a [b] c](u) and [d\\]e](v)\n" );
+		$kids = $doc['children'][0]['children'];
+		$this->assertSame( 'a [b] c', $kids[0]['children'][0]['text'] );
+		$this->assertSame( 'd]e', $kids[2]['children'][0]['text'], 'escaped ] in label' );
+	}
+
 	public function testUnderscoreSnakeCaseUntouched() {
 		$doc = $this->parse( "snake_case_word and **bold_word**\n" );
 		$this->assertSame( [ 'Text', 'Strong' ], $this->refs( $doc['children'][0]['children'] ) );

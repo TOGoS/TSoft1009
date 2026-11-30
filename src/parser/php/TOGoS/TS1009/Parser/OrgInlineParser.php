@@ -17,12 +17,21 @@
  */
 class TOGoS_TS1009_Parser_OrgInlineParser extends TOGoS_TS1009_Parser_InlineParser
 {
-	/** First-match-wins alternatives; \k backrefs pair emphasis delimiters. */
+	/** First-match-wins alternatives; \k backrefs pair emphasis delimiters.
+	 *  Link paths allow org's backslash escapes ('\[', '\]', '\\', '\ ');
+	 *  titles are literal, terminated by the first ']]' not followed by
+	 *  another ']' (so '[[foo\[x\]][bar[zyx]]]' titles 'bar[zyx]'). */
 	protected const RE =
-		'/(?<IMAGE>!\[\[(?<IURL>[^\]\[]+)\](?:\[(?<IDESC>[^\]\[]*)\])?\])'
-		.'|(?<LINK>\[\[(?<LURL>[^\]\[]+)\](?:\[(?<LDESC>[^\]\[]*)\])?\])'
+		'/(?<IMAGE>!\[\[(?<IURL>(?:\\\\.|[^\]\\\\])*)\](?:\[(?<IDESC>.*?(?=\]\](?!\])))\])?\])'
+		.'|(?<LINK>\[\[(?<LURL>(?:\\\\.|[^\]\\\\])*)\](?:\[(?<LDESC>.*?(?=\]\](?!\])))\])?\])'
 		.'|(?<!\w)(?<CODE>(?<CD>[~=])(?<CBODY>\S(?:.*?\S)?)\k<CD>)(?!\w)'
 		.'|(?<!\w)(?<EM>(?<ED>[*+\/_])(?<EBODY>\S(?:.*?\S)?)\k<ED>)(?!\w)/';
+
+	protected static function decodeUrl( $raw ) {
+		return preg_replace_callback( '/\\\\(.)/', function ( $mm ) {
+			return strpos( '[]\\ ', $mm[1] ) !== false ? $mm[1] : $mm[0];
+		}, $raw );
+	}
 
 	protected static function emType( $delim ) {
 		return [

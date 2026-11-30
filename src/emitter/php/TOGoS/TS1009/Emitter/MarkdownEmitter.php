@@ -208,13 +208,24 @@ class TOGoS_TS1009_Emitter_MarkdownEmitter
 		if( $classRef === TOGoS_TS1009_Common_NodeTypes::LINE_BREAK ) return "\\\n";
 		$body = self::inline( $child );
 		$url = $child['url'] ?? '';
-		if( $classRef === TOGoS_TS1009_Common_NodeTypes::LINK ) return '['.$body.']('.$url.')';
-		if( $classRef === TOGoS_TS1009_Common_NodeTypes::IMAGE ) return '!['.$body.']('.$url.')';
+		// destination escaping for stable markdown: spaces/tabs or a
+		// literal '>' force the angle-bracket form (CommonMark's only
+		// legal way to carry spaces in a destination); otherwise parens,
+		// angle brackets, quotes and backslashes get backslash escapes so
+		// the balanced-paren scan can never mis-close
+		if( preg_match( '/[ \t>]/', $url ) ) {
+			$uo = '<'.preg_replace( '/([\\\\<>])/', '\\\\$1', $url ).'>';
+		} else {
+			$uo = preg_replace( '/([\\\\()<>"])/', '\\\\$1', $url );
+		}
+		$bo = preg_replace( '/([\\\\\\[\\]])/', '\\\\$1', $body );
+		if( $classRef === TOGoS_TS1009_Common_NodeTypes::LINK ) return '['.$bo.']('.$uo.')';
+		if( $classRef === TOGoS_TS1009_Common_NodeTypes::IMAGE ) return '!['.$bo.']('.$uo.')';
 		if( $body === '' ) return '';
 		switch( $classRef ) {
 			case TOGoS_TS1009_Common_NodeTypes::STRONG: return '**'.$body.'**';
 			case TOGoS_TS1009_Common_NodeTypes::EMPHASIS: return '*'.$body.'*';
-			case TOGoS_TS1009_Common_NodeTypes::UNDERLINE: return '_'.$body.'_'; // degrades to emphasis on reparse
+			case TOGoS_TS1009_Common_NodeTypes::UNDERLINE: return '*'.$body.'*'; // markdown has no underline; '_' would re-parse as emphasis anyway (CommonMark), so degrade immediately -- an emitted '_' spelling would break emission-stability on the first re-emit
 			case TOGoS_TS1009_Common_NodeTypes::STRIKE_THROUGH: return '~~'.$body.'~~';
 			case TOGoS_TS1009_Common_NodeTypes::CODE_SPAN: return '`'.$body.'`';
 			default: return $body;

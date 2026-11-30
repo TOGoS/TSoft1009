@@ -195,14 +195,18 @@ class TOGoS_TS1009_Emitter_OrgEmitter
 		if( $classRef === TOGoS_TS1009_Common_NodeTypes::LINE_BREAK ) return "\\\n";
 		$body = self::inline( $child );
 		$url = $child['url'] ?? '';
+		// org paths use the backslash escapes the parser decodes ('\[',
+		// '\]', '\\', '\ '); titles/descriptions stay literal (org offers
+		// no escape there -- a desc containing ']]' is org-inexpressible)
+		$u = preg_replace( '/([\\\\\\[\\] ])/', '\\\\$1', $url );
 		// Links/images may legitimately carry an empty description ([[u][]]
 		// is parseable and must re-emit stably), so they escape the
 		// empty-body drop that makes empty emphasis/code vanish.
 		if( $classRef === TOGoS_TS1009_Common_NodeTypes::LINK ) {
-			return $body === $url && $body !== '' ? '[[' . $url . ']]' : '[[' . $url . '][' . $body . ']]';
+			return $body === $url && $body !== '' ? '[[' . $u . ']]' : '[[' . $u . '][' . $body . ']]';
 		}
 		if( $classRef === TOGoS_TS1009_Common_NodeTypes::IMAGE ) {
-			return $body === $url && $body !== '' ? '![[' . $url . ']]' : '![[' . $url . '][' . $body . ']]';
+			return $body === $url && $body !== '' ? '![[' . $u . ']]' : '![[' . $u . '][' . $body . ']]';
 		}
 		if( $body === '' ) return '';
 		switch( $classRef ) {

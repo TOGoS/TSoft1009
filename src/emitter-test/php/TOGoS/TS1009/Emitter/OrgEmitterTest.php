@@ -169,6 +169,14 @@ class TOGoS_TS1009_Emitter_OrgEmitterTest extends TOGoS_SimplerTest_TestCase
 			TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( $out ), 'i.org' ) ) );
 	}
 
+	public function testLinkPathEscapingRoundTrips() {
+		// org's reference-part escapes: parse decodes, emit re-encodes
+		$src = "[[foo\\[bar\\]\\ baz]]\n";
+		$doc = TOGoS_TS1009_Parser_OrgParser::parse( $src, 'p.org' );
+		$this->assertSame( 'foo[bar] baz', $doc['children'][0]['children'][0]['url'] );
+		$this->assertSame( $src, (string)TOGoS_TS1009_Emitter_OrgEmitter::format( $doc ) );
+	}
+
 	public function testTaskOrderedAndRuleCanonicalByteIdentity() {
 		$src = "1) wash\n\n2. dry\n\n- [X] done\n\n- [ ]\n\n-----\n";
 		$this->assertSame( $src, (string)TOGoS_TS1009_Emitter_OrgEmitter::format(

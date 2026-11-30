@@ -81,6 +81,21 @@ class TOGoS_TS1009_Parser_OrgInlineParserTest extends TOGoS_SimplerTest_TestCase
 			'bare links self-label' );
 	}
 
+	public function testEscapedBracketsInPath() {
+		// reference part supports backslash escapes (org's only escape
+		// use); the title is literal text, closed by the first ']]' that
+		// is not itself followed by ']'
+		$kids = $this->paraChildren( '[[foo\\[xyz\\]][bar[zyx]]]' );
+		$this->assertSame( 'Link', str_replace( self::T, '', $kids[0]['classRef'] ) );
+		$this->assertSame( 'foo[xyz]', $kids[0]['url'], 'path escapes decoded' );
+		$this->assertSame( 'bar[zyx]', $kids[0]['children'][0]['text'], 'title verbatim to ]]' );
+	}
+
+	public function testEscapedSpaceInPath() {
+		$kids = $this->paraChildren( '[[a\\ b]]' );
+		$this->assertSame( 'a b', $kids[0]['url'] );
+	}
+
 	public function testImages() {
 		$kids = $this->paraChildren( '![[pic.png][alt text]]' );
 		$this->assertEquals( [ 'Image' ], $this->refs( $kids ) );

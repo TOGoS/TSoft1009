@@ -95,9 +95,10 @@ class TOGoS_TS1009_Emitter_MarkdownEmitterTest extends TOGoS_SimplerTest_TestCas
 	}
 
 	public function testUnderlineDegradesToEmphasisMarker() {
-		// md has no underline syntax. Emitting _t_ is the closest stable
-		// spelling; reparse yields Emphasis, not Underline -- accepted
-		// one-way degradation for cross-format output, pinned as a known edge.
+		// md has no underline syntax. Emitting _u_ WOULD re-parse as
+		// emphasis (CommonMark), whose emission is *u* -- so the '_'
+		// spelling broke emission-stability on the first re-emit (found
+		// by the big-org md gate). Degrade to emphasis immediately.
 		$type = 'tag:nuke24.net,2026-11:s46c15005:NodeType:';
 		$md = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( [
 			'classRef' => $type.'Document', 'children' => [
@@ -105,13 +106,38 @@ class TOGoS_TS1009_Emitter_MarkdownEmitterTest extends TOGoS_SimplerTest_TestCas
 					[ 'classRef' => $type.'Underline', 'children' => [
 						[ 'classRef' => $type.'Text', 'text' => 'u' ] ] ] ] ] ],
 		] );
-		$this->assertSame( "_u_\n", $md );
+		$this->assertSame( "*u*\n", $md );
+		$this->assertSame( $md, (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format(
+			TOGoS_TS1009_Parser_MarkdownParser::parse( $md, 'u.md' ) ), 'stable through reparse' );
 	}
 
 	public function testHardBreakSameSpellingAsOrg() {
 		// Relocated from LineBreakTest: md uses the same ' \' hard-break idiom.
 		$doc = TOGoS_TS1009_Parser_OrgParser::parse( new Nife_StringBlob( "first\\\nsecond\n" ), 'r.org' );
 		$this->assertSame( "first\\\nsecond\n", (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( $doc ) );
+	}
+
+	public function testUrlParenStabilityRoundTrips() {
+		// emit escapes parens/spaces; reparse unescapes; second emit stable
+		$tree = [
+			'classRef' => TOGoS_TS1009_Common_NodeTypes::DOCUMENT,
+			'children' => [ [ 'classRef' => TOGoS_TS1009_Common_NodeTypes::PARAGRAPH, 'children' => [
+				[ 'classRef' => TOGoS_TS1009_Common_NodeTypes::LINK, 'url' => 'a)b c',
+					'children' => [ [ 'classRef' => TOGoS_TS1009_Common_NodeTypes::TEXT, 'text' => 'x' ] ] ] ] ] ],
+		];
+		$md1 = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( $tree );
+		$this->assertSame( "[x](<a)b c>)\n", $md1, 'space forces angle form' );
+		$rt = TOGoS_TS1009_Parser_MarkdownParser::parse( $md1, 'u.md' );
+		$this->assertSame( 'a)b c', $rt['children'][0]['children'][0]['url'] );
+		$this->assertSame( $md1, (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( $rt ) );
+		// hand-written balanced-paren url: parses whole (canonicalizes to
+		// escaped form on emit, stable from there)
+		$t2 = TOGoS_TS1009_Parser_MarkdownParser::parse( "[y](foo(bar)baz)\n", 'u.md' );
+		$this->assertSame( 'foo(bar)baz', $t2['children'][0]['children'][0]['url'] );
+		$m2 = (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format( $t2 );
+		$this->assertSame( "[y](foo\\(bar\\)baz)\n", $m2 );
+		$this->assertSame( $m2, (string)TOGoS_TS1009_Emitter_MarkdownEmitter::format(
+			TOGoS_TS1009_Parser_MarkdownParser::parse( $m2, 'u.md' ) ) );
 	}
 
 	public function testAssociatedTreesRenderAsProseBlocks() {

@@ -1104,3 +1104,40 @@ adjacency, comment-escape H1 lineage re-pinned as escape proof
 (testDirectiveValueIsEscapedInProse), CLI kitchen-sink spot-checked.
 README cross-format paragraph updated; vocab Affiliation + TEFContent-
 style per-format nuance. 21/219/576; lint 44.
+
+## 2026-11-30 - Link destinations: balanced parens, escapes; plus a latent stability violation - Master Qwen (Qwen3.8 Flash)
+
+Architect-reported: `[x](javascript:alert(1))` truncated at the first ')'
+(and org `[[foo\[x\]][bar[zy]]]` parsed to nothing). Adopted the
+CommonMark destination rules for markdown: balanced-paren scan
+(')' continues the destination when depth>0), backslash escapes of ASCII
+punctuation inside the destination, the `<...>` form (its only
+space-carrying vehicle), and nested/escaped brackets in the LABEL via
+recursive subpatterns ((?&LDESC)). Org keeps its own asymmetry exactly as
+Emacs has it: backslash escapes ONLY in the path ('\[', '\]', '\\',
+'\ '), the title is literal text closed by the first ']]' not followed
+by ']' (so '[[foo\[x\]][bar[zyx]]]' titles 'bar[zyx]').
+
+Decoding lives in new InlineParser hooks decodeUrl/decodeLabel (default
+verbatim; the org subclass decodes its escape set, the md subclass
+punct-only per CommonMark -- '\ ' is deliberately NOT unescaped in md
+because it is not a legal md escape; the emitter must not manufacture
+one). Bare-link self-labels are now the DECODED url so org round-trip
+stays byte-exact (linkish rework).
+
+Emit-side, both emitters re-encode: org escapes [\ ] in the path; md
+escapes \()<>" in the destination, switching to the angle-bracket form
+when the url contains a space/tab/'>' (minimal escaping inside it: \<>
+only). Verified fixpoint (org) and emission-stability (md) on both repro
+forms plus the corpus.
+
+CORPUS GATE CAUGHT A SEPARATE LATENT BUG (probe the data, again): the
+big-org md emission-stability run drifted at '_one item_' -> '*one
+item*'. The md emitter was writing Underline as _u_, claiming (in a test
+comment) "closest stable spelling" -- but our md parser, correctly per
+CommonMark, reparses _u_ as Emphasis, whose emission is *u*: the FIRST
+re-emit violated the invariant, pinned by a test that asserted exactly
+the unstable spelling. Fixed by degrading Underline to *u* immediately;
+test rewritten to pin the stability instead. Lesson: a degradation is
+only "accepted one-way" if the emitted text is a fixpoint; assert the
+re-emit, not just the emit.

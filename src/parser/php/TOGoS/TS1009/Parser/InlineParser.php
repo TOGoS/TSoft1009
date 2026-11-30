@@ -68,16 +68,27 @@ abstract class TOGoS_TS1009_Parser_InlineParser
 		];
 	}
 
-	/** Link/Image: url prop; label = description when present, else the url itself. */
+	/** Link/Image: url prop; label = description when present, else the
+	 *  (decoded) url itself -- so escaped-path self-labels still compare
+	 *  equal at emit time. */
 	protected static function linkish( $classRef, array $m, $urlKey, $descKey, array $regions, $sourceRef ) {
-		$labelGroup = self::hit( $m, $descKey ) ? $m[$descKey] : $m[$urlKey];
+		$hasDesc = self::hit( $m, $descKey );
+		$url = static::decodeUrl( $m[$urlKey][0] );
+		$labelGroup = $hasDesc ? $m[$descKey] : $m[$urlKey];
+		$labelText = $hasDesc ? static::decodeLabel( $labelGroup[0] ) : $url;
 		return [
 			'classRef' => $classRef,
-			'url' => $m[$urlKey][0],
-			'children' => [ self::groupNode( $labelGroup, $regions, $sourceRef ) ],
+			'url' => $url,
+			'children' => [ self::textNode( null, $labelGroup[1],
+				$labelGroup[1] + strlen( $labelGroup[0] ), $regions, $sourceRef,
+				$labelText ) ],
 			'sourceLocation' => self::matchSpan( $m[0], $regions, $sourceRef ),
 		];
 	}
+
+	/** Format hooks: decode the captured url/label (default verbatim). */
+	protected static function decodeUrl( $raw ) { return $raw; }
+	protected static function decodeLabel( $raw ) { return $raw; }
 
 	protected static function groupNode( array $capture, array $regions, $sourceRef ) {
 		return self::textNode( null, $capture[1], $capture[1] + strlen( $capture[0] ), $regions, $sourceRef, $capture[0] );
