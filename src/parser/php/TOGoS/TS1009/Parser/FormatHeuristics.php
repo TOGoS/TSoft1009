@@ -79,7 +79,9 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 	public static function score( Nife_Blob $source ) {
 		$counter = new TOGoS_TS1009_Parser_FormatHeuristicsHintCounter();
 		$parser = new TOGoS_TS1009_Parser_FormatHeuristicsRegionParser( [ $counter, 'consumeEvent' ] );
-		$parser->scan( $source );
+		$lineSplitter = new TOGoS_TS1009_Common_LineSplitter( 'guess', [ $parser, 'consumeToken' ] );
+		$source->writeTo( $lineSplitter );
+		$lineSplitter( null );
 		return $counter->hints;
 	}
 
@@ -165,16 +167,12 @@ class TOGoS_TS1009_Parser_FormatHeuristicsRegionParser
 		$this->downstreamEventSink = $downstreamEventSink;
 	}
 
-	public function scan( Nife_Blob $source ) {
-		$splitter = new TOGoS_TS1009_Common_LineSplitter( 'guess', [ $this, 'consumeToken' ] );
-		$source->writeTo( $splitter );
-		$splitter( null );
-		$this->emit( [ 'type' => 'eof' ] );
-	}
-
 	/** @internal LineSplitter callback */
 	public function consumeToken( $token ) {
-		if( $token === null ) return;
+		if( $token === null ) {
+			$this->emit( [ 'type' => 'eof' ] );
+			return;
+		}
 		$line = $token['text'];
 		if( trim( $line ) === '' ) return;
 		++$this->contentLineCount;
