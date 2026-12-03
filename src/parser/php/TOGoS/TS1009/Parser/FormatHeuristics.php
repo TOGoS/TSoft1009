@@ -170,7 +170,7 @@ class TOGoS_TS1009_Parser_FormatHeuristicsRegionParser
 	/** @internal LineSplitter callback */
 	public function consumeToken( $token ) {
 		if( $token === null ) {
-			$this->emit( [ 'type' => 'eof' ] );
+			call_user_func( $this->downstreamEventSink, null );
 			return;
 		}
 		$line = $token['text'];
@@ -262,7 +262,8 @@ class TOGoS_TS1009_Parser_FormatHeuristicsHintCounter
 	public $hints = [];
 	private $inListRun = false;
 
-	public function consumeEvent( array $event ) {
+	public function consumeEvent( $event ) {
+		if( $event === null ) return; // end-of-input
 		$type = $event['type'];
 		if( $type === 'content-line' ) {
 			$this->addHint( 'content-line' );
@@ -276,7 +277,6 @@ class TOGoS_TS1009_Parser_FormatHeuristicsHintCounter
 			$this->applyLineRules( $event['text'] );
 			return;
 		}
-		// eof: nothing to count
 	}
 
 	private function applyLineRules( $line ) {
