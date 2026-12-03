@@ -53,6 +53,8 @@ class TOGoS_TS1009_Parser_FormatHeuristicsTest extends TOGoS_SimplerTest_TestCas
 		$this->assertSame( 'text/org', $g( implode( "\n", array_fill( 0, 9, '- item' ) ) . "\n" ),
 			'accumulated weak hints are still weak: no ambiguity' );
 		$this->assertSame( 'text/x-ambiguous-markup', $g( "[[a][b]] and [c](d)\n" ), 'both STRONG: ambiguous' );
+		$this->assertSame( 'text/x-ambiguous-markup', $g( "# comment or heading?\n" ),
+			'# alone is ambiguous: org comment or markdown heading' );
 		$this->assertSame( 'text/org', $g( "* A\n** B\n*** C\n* TODO task\n[[x][y]]\n" ) );
 		$this->assertSame( 'text/markdown', $g( "## H\n\n[x](y)\n[ref]: http://z\n" ) );
 		$this->assertSame( 'text/markdown', $g( "just prose\na few lines\nnothing markup-ish\n" ),
@@ -82,14 +84,14 @@ class TOGoS_TS1009_Parser_FormatHeuristicsTest extends TOGoS_SimplerTest_TestCas
 			"# T\n\n```\norg inside\n```\n\n[x](y)\n" ) );
 		$this->assertSame( null, $report['stop'] );
 		$this->assertSame( [ 'kind' => 'md-fence', 'line' => 3 ], $report['firstFence'], 'first fence position exposed' );
-		$this->assertTrue(
-			$report['scores'][TOGoS_TS1009_Common_ContentTypes::MARKDOWN]
-			> $report['scores'][TOGoS_TS1009_Common_ContentTypes::ORG] );
-		$this->assertTrue( isset( $report['tells']['md-fence'] ) );
+		$this->assertSame( 1, $report['hints']['md-fence'] ?? 0 );
+		$this->assertSame( 1, $report['hints']['md-link'] ?? 0 );
+		$this->assertSame( 1, $report['hints']['atx-h1'] ?? 0 );
+
 		$genericMarkup = TOGoS_TS1009_Parser_FormatHeuristics::score( new Nife_StringBlob( "- a\n- b\n" ) );
-		$this->assertSame( 0.0, $genericMarkup['scores'][TOGoS_TS1009_Common_ContentTypes::ORG],
-			'shared hints inflate no format total' );
-		$this->assertSame( 1.0, $genericMarkup['genericMarkup'] );
+		$this->assertSame( 2, $genericMarkup['hints']['bullet'] ?? 0,
+			'generic markup is counted as a hint, not a format score' );
+		$this->assertTrue( !isset( $genericMarkup['hints']['org-link'] ) );
 	}
 
 	public function testCorpusFilesGuessThemselves() {
