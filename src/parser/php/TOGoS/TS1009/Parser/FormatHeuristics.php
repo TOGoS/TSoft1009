@@ -67,8 +67,9 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		];
 		$region = null; // [kind, closer regex]
 		$seenContent = false;
+		$inListRun = false; // previous content line was a bullet or its continuation
 
-		$consume = function ( $token ) use ( &$st, &$region, &$seenContent ) {
+		$consume = function ( $token ) use ( &$st, &$region, &$seenContent, &$inListRun ) {
 			if( $token === null || $st['stop'] !== null ) return;
 			$line = $token['text'];
 			$lineNo = (int)$token['sourceLocation']['startLine'] + 1;
@@ -92,8 +93,18 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 			$region = self::openRegion( $line, $lineNo, $st );
 			if( $region !== null ) return; // the opener already counted
 			self::applyRules( $line, $st );
-			if( preg_match( '/^([ \t]{2,}|\t)\S/', $line )
-				|| preg_match( '/[+|\/\\\\_=~-]{6,}/', $trim ) ) {
+			// preformat evidence: leading whitespace, EXCEPT within a list
+			// run (a bullet line, or an indented continuation of one --
+			// nested items and wrapped list text are structure, not
+			// preformatted prose) -- and dense ruled/box-drawing runs
+			$indented = preg_match( '/^([ \t]{2,}|\t)\S/', $line );
+			$listish = preg_match( '/^\s*[-*+]\s/', $line )
+				|| ( $inListRun && preg_match( '/^[ \t]+\S/', $line ) );
+			if( $indented && !$listish ) {
+				++$st['preformatLines'];
+			}
+			$inListRun = (bool)$listish;
+			if( preg_match( '/[+|\/\\\\_=~-]{6,}/', $trim ) ) {
 				++$st['preformatLines'];
 			}
 		};

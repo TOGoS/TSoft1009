@@ -63,8 +63,12 @@ class TOGoS_TS1009_Parser_FormatHeuristicsTest extends TOGoS_SimplerTest_TestCas
 			'diary timestamp: org tell, not a markdown refdef or json array' );
 		$this->assertSame( 'text/org', $g( "> quoted line\n> another\nplain tail\n" ),
 			'quotes alone: shared weak hints tie to house default' );
-		$this->assertSame( 'text/plain', $g( "  indented line\n  two\n- item\n  three\n" ),
+		$this->assertSame( 'text/plain', $g( "  indented line\n  two\n  three\n- item\n  four\n" ),
 			'shared markup hints + dominant preformat evidence -> plain wins the tie' );
+		$this->assertSame( 'text/org', $g( "- a\n  - b\n  - c\n  - d\n" ),
+			'bullet-shaped indents are nested items, not preformat evidence' );
+		$this->assertSame( 'text/org', $g( "Finding:\n- main point\n  wrapped continuation text\n  more wrapped\n  and more\n" ),
+			'indented continuations belong to the list, not to preformat' );
 	}
 
 	public function testScoreExposesEvidence() {

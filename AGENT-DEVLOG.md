@@ -1473,3 +1473,22 @@ trace) always resolves; tells name both-side rules by their regex.
 
 24/260/737; lint 52; 36 org / 314 plain / 0 ambiguous on the file;
 corpus spot battery green.
+
+## 2026-12-03 - List continuation is not preformat evidence - Master Qwen (Qwen3.8 Flash)
+
+Architect: "indentation matching a bullet should not count as 'looks
+preformatted'." First cut excluded only bullet-SHAPED indents (nested
+`  - x` items) -- but the five flipped 3DPrintingData entries then
+inspected closer: their indented lines are wrapped CONTINUATION text
+under bullets, which match no bullet pattern themselves. Ruling
+generalized: the scan tracks an in-list run (content line is a bullet,
+or an indented line whose predecessor was in the run); indented lines
+in a run are structure, not preformat counts. Blank lines do not
+break the run (loose lists). Box-drawing counts stay unconditional.
+
+Net effect: the five entries return to text/org (41 org / 309 plain /
+0 ambiguous on the file), and the PLAIN-vs-shared test moved its
+indents ABOVE the bullet to still exercise >=3 real preformat lines.
+Two new tests: nested bullets and wrapped continuations. This is the
+second time inspecting the corpus flips taught more than the rule did
+(first: diary timestamps, three bugs at once).
