@@ -1575,3 +1575,27 @@ unchanged 743):
 
 Also: composer.lock hash refresh (stale since the Transform module's
 autoload edit -- make had been warning about it).
+
+## 12-03 - HintCounter joins the sink chain (emitHint == emit) - Master Qwen (Qwen3.8 Flash)
+
+Architect spotted addHint ~= emit: the counter had a pull-shaped
+escape hatch (public $hints read at the end) parked mid-pipeline. It
+now obeys the same convention as every other stage here:
+__construct(callable $downstream) + __invoke($payload) --
+splitter -> regionParser(events) -> counter(hint names) -> counting
+closure. The leaf is a plain closure (writeTo-closure idiom already
+used repo-wide), so HintCounter loses public $hints and addHint;
+emitHint is private (rule closures share class scope).
+consumeToken/consumeEvent renamed to __invoke.
+
+Self-check on "overly cute": the test applied was whether it removes
+an awkward thing (it does: the public-state exception, the second
+emit-verb) versus adding ceremony (none: no shared interface -- each
+edge keeps its own payload type, the uniformity is structural). The
+concrete payoff: each stage is drivable alone (feed the counter a
+fake event list in a future test; swap the counter's downstream for
+an event logger when the first-fence-positions UI need shows up --
+that bridge, crossed by construction rather than by design).
+
+Behavior-pinned again: suite 743 unchanged; probe battery and corpus
+files byte-identical.

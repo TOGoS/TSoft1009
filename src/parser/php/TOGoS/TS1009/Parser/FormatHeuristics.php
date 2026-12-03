@@ -3,12 +3,13 @@
 /**
  * Naive line-by-line content-type guessing for markup-ish text.
  *
- * Model: scan lines once, count observed hints, then decide(). A region
- * parser minds fenced/masked regions and emits events (content-line,
- * hint, line); a hint counter turns events into unweighted hint counts.
- * score() wires them together and returns ONLY the count map -- pure
- * evidence, no policy. decide() owns classification (HINT_INFO) and
- * every threshold.
+ * Model: a chain of push-sink stages (each __constructs with a
+ * downstream callable, each __invokes its payload) -- LineSplitter ->
+ * region parser (masks fenced regions, emits content-line/hint/line
+ * events) -> hint counter (applies line rules, emits hint names) ->
+ * counting closure. score() assembles the chain and returns ONLY the
+ * count map -- pure evidence, no policy. decide() owns classification
+ * (HINT_INFO) and every threshold.
  *
  * Some shapes are obvious and stop the scan (first non-blank
  * HTML/XML/JSON, or a column-zero TEF `=word` entry marker): they emit
@@ -74,16 +75,22 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 	}
 
 	/**
-	 * One pass over the lines.
+	 * One pass over the lines: LineSplitter -> RegionParser ->
+	 * HintCounter -> accumulating closure, each stage a push sink.
 	 * @return array<string,int> hint counts
 	 */
 	public static function score( Nife_Blob $source ) {
-		$counter = new TOGoS_TS1009_Parser_FormatHeuristicsHintCounter();
-		$parser = new TOGoS_TS1009_Parser_FormatHeuristicsRegionParser( [ $counter, 'consumeEvent' ] );
-		$lineSplitter = new TOGoS_TS1009_Common_LineSplitter( 'guess', [ $parser, 'consumeToken' ] );
+		$hints = [];
+		$counter = new TOGoS_TS1009_Parser_FormatHeuristicsHintCounter(
+			static function ( $name ) use ( &$hints ) {
+				$hints[$name] = ( $hints[$name] ?? 0 ) + 1;
+			}
+		);
+		$parser = new TOGoS_TS1009_Parser_FormatHeuristicsRegionParser( $counter );
+		$lineSplitter = new TOGoS_TS1009_Common_LineSplitter( 'guess', $parser );
 		$source->writeTo( $lineSplitter );
 		$lineSplitter( null );
-		return $counter->hints;
+		return $hints;
 	}
 
 	/**
@@ -180,8 +187,8 @@ class TOGoS_TS1009_Parser_FormatHeuristicsRegionParser
 		$this->downstreamEventSink = $downstreamEventSink;
 	}
 
-	/** @internal LineSplitter callback */
-	public function consumeToken( $token ) {
+	/** Push-sink entry: line tokens from the LineSplitter (null = EOF). */
+	public function __invoke( $token ) {
 		if( $token === null ) {
 			call_user_func( $this->downstreamEventSink, null );
 			return;
@@ -259,28 +266,34 @@ class TOGoS_TS1009_Parser_FormatHeuristicsRegionParser
 }
 
 /**
- * Event sink; maintains the hint counts. Line rules are uniform
- * functions of (state, line): simple ones are built by pregRule(),
- * and the one stateful rule (preformat vs list-continuation) is a
- * closure setting $state->inListRun.
+ * Sink stage: events in, hint names out (one emission per occurrence,
+ * so repeated hits on a line emit the same name repeatedly and the
+ * leaf's accumulator counts them). Line rules are uniform functions of
+ * (state, line): simple ones built by pregRule(), and the one stateful
+ * rule (preformat vs list-continuation) a closure setting
+ * $state->inListRun.
  */
 class TOGoS_TS1009_Parser_FormatHeuristicsHintCounter
 {
-	/** @var array<string,int> */
-	public $hints = [];
+	/** @var callable(string $hintName):void */
+	private $downstream;
 	/** @var bool in a bullet/list-continuation run (preformat immunity) */
 	private $inListRun = false;
 	/** @var callable[] memoized rule list */
 	private static $rules = null;
 
-	public function consumeEvent( $event ) {
+	public function __construct( callable $downstreamHintSink ) {
+		$this->downstream = $downstreamHintSink;
+	}
+
+	public function __invoke( $event ) {
 		if( $event === null ) return; // end-of-input
 		switch( $event['type'] ) {
 		case 'content-line':
-			$this->addHint( 'content-line' );
+			$this->emitHint( 'content-line' );
 			return;
 		case 'hint':
-			$this->addHint( $event['name'] );
+			$this->emitHint( $event['name'] );
 			return;
 		case 'line':
 			$this->countLine( $event['text'] );
@@ -288,15 +301,19 @@ class TOGoS_TS1009_Parser_FormatHeuristicsHintCounter
 		}
 	}
 
+	private function emitHint( $name ) {
+		($this->downstream)( $name );
+	}
+
 	private function countLine( $line ) {
 		if( self::$rules === null ) self::$rules = self::buildRules();
 		foreach( self::$rules as $rule ) $rule( $this, $line );
 	}
 
-	/** Rule factory for the common case: pattern fires, hint counted. */
+	/** Rule factory for the common case: pattern fires, hint emitted. */
 	private static function pregRule( $hintName, $re ) {
 		return static function ( $state, $line ) use ( $hintName, $re ) {
-			if( preg_match( $re, $line ) ) $state->addHint( $hintName );
+			if( preg_match( $re, $line ) ) $state->emitHint( $hintName );
 		};
 	}
 
@@ -332,14 +349,10 @@ class TOGoS_TS1009_Parser_FormatHeuristicsHintCounter
 				$indented = preg_match( '/^([ \t]{2,}|\t)\S/', $line );
 				$listish = preg_match( '/^\s*[-*+]\s/', $line )
 					|| ( $state->inListRun && preg_match( '/^[ \t]+\S/', $line ) );
-				if( $indented && !$listish ) $state->addHint( 'preformat-line' );
+				if( $indented && !$listish ) $state->emitHint( 'preformat-line' );
 				$state->inListRun = (bool)$listish;
-				if( preg_match( '/[+|\/\\\\_=~-]{6,}/', trim( $line ) ) ) $state->addHint( 'preformat-line' );
+				if( preg_match( '/[+|\/\\\\_=~-]{6,}/', trim( $line ) ) ) $state->emitHint( 'preformat-line' );
 			},
 		];
-	}
-
-	private function addHint( $name ) {
-		$this->hints[$name] = ( $this->hints[$name] ?? 0 ) + 1;
 	}
 }
