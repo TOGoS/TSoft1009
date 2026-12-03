@@ -1492,3 +1492,22 @@ indents ABOVE the bullet to still exercise >=3 real preformat lines.
 Two new tests: nested bullets and wrapped continuations. This is the
 second time inspecting the corpus flips taught more than the rule did
 (first: diary timestamps, three bugs at once).
+
+## 2026-12-03 - Featureless prose defaults to text/markdown, not text/plain - Master Qwen (Qwen3.8 Flash)
+
+Architect: 310 plain was too many; text with no markup tells AND no
+preformatting evidence should default to text/markdown (the general
+format renders prose correctly anyway). text/plain now means
+specifically "positively preformatted": >=1 indented-outside-a-list
+line or box-drawing run (empty/whitespace-only input still plain --
+nothing to render either way, and guessing markdown for it would be
+noise). score() grows contentLines to tell those apart.
+
+The shared-hints-weak-tie -> org ruling is untouched: bullets/quotes
+ARE structure ("markup of some kind, which one unsaid"), which is a
+different epistemic state from no signal at all.
+
+Side effect on util/convert: bare stdin prose now sniffs to md and
+CONVERTS, where it previously errored as text/plain with no parser.
+3DPrintingData.tef undeclared bodies: 41 org / 309 markdown / 0 plain
+/ 0 ambiguous. 24/260/740.

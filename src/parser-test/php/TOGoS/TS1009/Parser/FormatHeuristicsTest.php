@@ -55,10 +55,12 @@ class TOGoS_TS1009_Parser_FormatHeuristicsTest extends TOGoS_SimplerTest_TestCas
 		$this->assertSame( 'text/x-ambiguous-markup', $g( "[[a][b]] and [c](d)\n" ), 'both STRONG: ambiguous' );
 		$this->assertSame( 'text/org', $g( "* A\n** B\n*** C\n* TODO task\n[[x][y]]\n" ) );
 		$this->assertSame( 'text/markdown', $g( "## H\n\n[x](y)\n[ref]: http://z\n" ) );
-		$this->assertSame( 'text/plain', $g( "just prose\na few lines\nnothing markup-ish\n" ) );
-		$this->assertSame( 'text/plain', $g( "" ) );
+		$this->assertSame( 'text/markdown', $g( "just prose\na few lines\nnothing markup-ish\n" ),
+			'featureless prose defaults to the general format' );
+		$this->assertSame( 'text/plain', $g( "" ), 'empty input stays plain' );
+		$this->assertSame( 'text/plain', $g( "  \n\t\n\n" ), 'whitespace-only stays plain' );
 		$this->assertSame( 'text/plain', $g( "+---+---+\n| a | b |\n+---+---+\n" ), 'box drawing preformat' );
-		$this->assertSame( 'text/plain', $g( "[1, 2, 3]\n" ), 'bare-number arrays: json tell needs brace/quote/empty line' );
+		$this->assertSame( 'text/markdown', $g( "[1, 2, 3]\n" ), 'bare-number arrays: json tell needs brace/quote/empty line' );
 		$this->assertSame( 'text/org', $g( "[2026-01-16T14]: Finding: These work alright.\nMore prose here.\n" ),
 			'diary timestamp: org tell, not a markdown refdef or json array' );
 		$this->assertSame( 'text/org', $g( "> quoted line\n> another\nplain tail\n" ),

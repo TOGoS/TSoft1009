@@ -14,13 +14,13 @@
  * (STRONG/WEAK/TRACE). Syntax shared by both dialects (- bullets, >
  * quotes) tallies in a separate 'shared' bucket rather than inflating
  * both totals: it proves "markup of some kind", not which one.
- * decide() then picks the
- * summed winner, reports text/x-ambiguous-markup only when a STRONG rule
- * fired on BOTH sides and the totals stay close (weak shared hints,
- * however accumulated, tie-break to the house default text/org), and
- * falls back to text/plain when nothing markup-specific appeared
- * (leading whitespace / box-drawing density make that call confident
- * rather than desperate).
+ * decide() then picks the summed winner, reports text/x-ambiguous-markup
+ * only when a STRONG rule fired on BOTH sides and the totals are a dead
+ * tie (weak shared hints, however accumulated, tie-break to the house
+ * default text/org), and with nothing markup-specific seen: leading
+ * whitespace outside list runs / box-drawing density make text/plain a
+ * confident call, while featureless prose defaults to text/markdown --
+ * the general format that renders it correctly anyway.
  *
  * guessType() is the full verb; score()/decide() are exposed so a
  * client (C15004) can apply its own tail policy to the same evidence.
@@ -64,6 +64,7 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 			'firstFence' => null,
 			'preformatLines' => 0,
 			'lines' => 0,
+			'contentLines' => 0, // non-blank: distinguishes empty input from prose
 		];
 		$region = null; // [kind, closer regex]
 		$seenContent = false;
@@ -75,6 +76,7 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 			$lineNo = (int)$token['sourceLocation']['startLine'] + 1;
 			$st['lines']++;
 			if( trim( $line ) === '' ) return;
+			++$st['contentLines'];
 			$trim = trim( $line );
 
 			if( !$seenContent ) {
@@ -125,15 +127,20 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		$md = $report['scores'][TOGoS_TS1009_Common_ContentTypes::MARKDOWN];
 		$shared = $report['shared'] ?? 0.0;
 		if( $org == 0.0 && $md == 0.0 ) {
-			// zero discrimination between the formats: shared syntax means
-			// "markup of SOME kind" (house default org), while dominant
-			// preformat evidence overrules even that
-			if( $shared > 0.0 ) {
+			if( ( $report['contentLines'] ?? 0 ) == 0 ) {
+				return TOGoS_TS1009_Common_ContentTypes::PLAIN; // empty input
+			}
+			if( $shared > 0.0 ) { // list-ish but undialect'd: house default
 				return $report['preformatLines'] >= 3
 					? TOGoS_TS1009_Common_ContentTypes::PLAIN
 					: TOGoS_TS1009_Common_ContentTypes::ORG;
 			}
-			return TOGoS_TS1009_Common_ContentTypes::PLAIN;
+			// bare lines of text: any preformatting hint means text/plain;
+			// with nothing to indicate preformatting, the general-format
+			// default text/markdown wins (it renders plain prose correctly)
+			return $report['preformatLines'] > 0
+				? TOGoS_TS1009_Common_ContentTypes::PLAIN
+				: TOGoS_TS1009_Common_ContentTypes::MARKDOWN;
 		}
 		$markup = max( $org, $md );
 		if( $report['preformatLines'] >= 3 && $markup <= self::WEAK ) {
