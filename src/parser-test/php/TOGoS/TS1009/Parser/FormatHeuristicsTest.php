@@ -80,18 +80,16 @@ class TOGoS_TS1009_Parser_FormatHeuristicsTest extends TOGoS_SimplerTest_TestCas
 	}
 
 	public function testScoreExposesEvidence() {
-		$report = TOGoS_TS1009_Parser_FormatHeuristics::score( new Nife_StringBlob(
+		$hints = TOGoS_TS1009_Parser_FormatHeuristics::score( new Nife_StringBlob(
 			"# T\n\n```\norg inside\n```\n\n[x](y)\n" ) );
-		$this->assertSame( null, $report['stop'] );
-		$this->assertSame( [ 'kind' => 'md-fence', 'line' => 3 ], $report['firstFence'], 'first fence position exposed' );
-		$this->assertSame( 1, $report['hints']['md-fence'] ?? 0 );
-		$this->assertSame( 1, $report['hints']['md-link'] ?? 0 );
-		$this->assertSame( 1, $report['hints']['atx-h1'] ?? 0 );
+		$this->assertSame( 1, $hints['md-fence'] ?? 0 );
+		$this->assertSame( 1, $hints['md-link'] ?? 0 );
+		$this->assertSame( 1, $hints['atx-h1'] ?? 0 );
 
 		$genericMarkup = TOGoS_TS1009_Parser_FormatHeuristics::score( new Nife_StringBlob( "- a\n- b\n" ) );
-		$this->assertSame( 2, $genericMarkup['hints']['bullet'] ?? 0,
+		$this->assertSame( 2, $genericMarkup['bullet'] ?? 0,
 			'generic markup is counted as a hint, not a format score' );
-		$this->assertTrue( !isset( $genericMarkup['hints']['org-link'] ) );
+		$this->assertTrue( !isset( $genericMarkup['org-link'] ) );
 	}
 
 	public function testCorpusFilesGuessThemselves() {

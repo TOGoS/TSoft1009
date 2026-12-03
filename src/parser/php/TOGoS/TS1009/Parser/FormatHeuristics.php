@@ -4,14 +4,15 @@
  * Naive line-by-line content-type guessing for markup-ish text.
  *
  * Model: scan lines once, count observed hints/features, then decide().
- * The scanner minds fenced/masked regions and counts hints; it returns only
- * hint counts. decide() owns policy.
+ * The parser minds fenced/masked regions and emits semantic events; the
+ * counter counts hints from those events. score() wires them and returns
+ * only hint counts. decide() owns policy.
  *
  * Some shapes are obvious and stop the scan (first non-blank HTML/XML/JSON,
  * or a column-zero TEF `=word` entry marker). They are recorded as stop
- * hints and the scanner skips to EOF. Fence-like openers (```/~~~, #+begin_,
+ * hints and the parser skips to EOF. Fence-like openers (```/~~~, #+begin_,
  * :DRAWER:) mask their body until the closer -- embedded examples are
- * content, never evidence -- and count as a format-specific hint.
+ * content, never evidence -- and emit a fence event.
  *
  * Hint counts are unweighted observations keyed by hint name. decide()
  * classifies hints as org/md/generic/preformat and strong/ambiguous, then
@@ -25,8 +26,6 @@
 class TOGoS_TS1009_Parser_FormatHeuristics
 {
 	// Hint classification for decide(): [targets, strength].
-	// targets: 'org', 'md', 'generic', 'preformat', 'content', or ['org','md'].
-	// strength: 'strong' or 'weak'.
 	private const HINT_INFO = [
 		'stop-html'            => ['stop', 'strong'],
 		'stop-xml'             => ['stop', 'strong'],
@@ -78,9 +77,10 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 	 * @return array<string,int> hint counts
 	 */
 	public static function score( Nife_Blob $source ) {
-		$scanner = new self();
-		$scanner->scan( $source );
-		return $scanner->hints;
+		$counter = new TOGoS_TS1009_Parser_FormatHeuristicsHintCounter();
+		$parser = new TOGoS_TS1009_Parser_FormatHeuristicsRegionParser( [ $counter, 'consumeEvent' ] );
+		$parser->scan( $source );
+		return $counter->hints;
 	}
 
 	/**
@@ -104,13 +104,10 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 				return TOGoS_TS1009_Common_ContentTypes::PLAIN; // empty input
 			}
 			if( $generic > 0 ) {
-				// list-ish/generic markup but undialect'd: house default,
-				// unless ruled-box evidence says preformatted
 				return $preformat >= 2
 					? TOGoS_TS1009_Common_ContentTypes::PLAIN
 					: TOGoS_TS1009_Common_ContentTypes::ORG;
 			}
-			// bare prose: any preformat hint means plain; otherwise markdown
 			return $preformat > 0
 				? TOGoS_TS1009_Common_ContentTypes::PLAIN
 				: TOGoS_TS1009_Common_ContentTypes::MARKDOWN;
@@ -121,7 +118,6 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		}
 
 		if( $org == $md ) {
-			// Genuine format-specific conflict, or ambiguous-only evidence like '# '.
 			if( ($counts['orgStrong'] > 0 && $counts['mdStrong'] > 0) || $counts['ambiguous'] > 0 ) {
 				return TOGoS_TS1009_Common_ContentTypes::AMBIGUOUS;
 			}
@@ -133,19 +129,47 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 			: TOGoS_TS1009_Common_ContentTypes::MARKDOWN;
 	}
 
-	// ---- instance scan state ----
-
-	private $scanEnd = null; // null, 'eof', 'md-fence', 'org-literal', 'org-drawer'
-	private $regionParam = null; // fence char or org block name
-	private $inListRun = false;
-	private $hints = [];
+	public static function summarizeHints( array $hints ) {
+		$summary = [
+			'org' => 0, 'md' => 0, 'generic' => 0, 'preformat' => 0, 'content' => 0, 'stop' => 0,
+			'orgStrong' => 0, 'mdStrong' => 0, 'ambiguous' => 0,
+		];
+		foreach( $hints as $name => $count ) {
+			if( !isset( self::HINT_INFO[$name] ) ) continue;
+			[ $targets, $strength ] = self::HINT_INFO[$name];
+			$targetList = (array)$targets;
+			if( count( $targetList ) > 1 ) $summary['ambiguous'] += $count;
+			foreach( $targetList as $target ) {
+				if( !isset( $summary[$target] ) ) continue;
+				$summary[$target] += $count;
+				if( $strength === 'strong' ) {
+					if( $target === 'org' ) $summary['orgStrong'] += $count;
+					if( $target === 'md' ) $summary['mdStrong'] += $count;
+				}
+			}
+		}
+		return $summary;
+	}
 
 	private function __construct() {}
+}
 
-	private function scan( Nife_Blob $source ) {
+class TOGoS_TS1009_Parser_FormatHeuristicsRegionParser
+{
+	private $scanEnd = null; // null, 'eof', 'md-fence', 'org-literal', 'org-drawer'
+	private $regionParam = null; // fence char or org block name
+	private $contentLineCount = 0;
+	private $downstreamEventSink;
+
+	public function __construct( callable $downstreamEventSink ) {
+		$this->downstreamEventSink = $downstreamEventSink;
+	}
+
+	public function scan( Nife_Blob $source ) {
 		$splitter = new TOGoS_TS1009_Common_LineSplitter( 'guess', [ $this, 'consumeToken' ] );
 		$source->writeTo( $splitter );
 		$splitter( null );
+		$this->emit( [ 'type' => 'eof' ] );
 	}
 
 	/** @internal LineSplitter callback */
@@ -153,7 +177,8 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		if( $token === null ) return;
 		$line = $token['text'];
 		if( trim( $line ) === '' ) return;
-		$this->addHint( 'content-line' );
+		++$this->contentLineCount;
+		$this->emit( [ 'type' => 'content-line' ] );
 
 		if( $this->scanEnd !== null ) {
 			if( $this->isRegionCloser( $line ) ) {
@@ -164,25 +189,26 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		}
 
 		$trim = trim( $line );
-		if( ($this->hints['content-line'] ?? 0) == 1 ) {
-			$stop = $this->firstLineStop( $trim );
-			if( $stop !== null ) {
-				$this->addHint( $stop );
+		if( $this->contentLineCount === 1 ) {
+			$stopHint = $this->firstLineStopHint( $trim );
+			if( $stopHint !== null ) {
+				$this->emit( [ 'type' => 'hint', 'hint' => $stopHint ] );
 				$this->scanEnd = 'eof';
 				return;
 			}
 		}
 
 		if( preg_match( '/^=[a-zA-Z]/', $line ) ) {
-			$this->addHint( 'stop-tef' );
+			$this->emit( [ 'type' => 'hint', 'hint' => 'stop-tef' ] );
 			$this->scanEnd = 'eof';
 			return;
 		}
+
 		if( $this->openRegion( $line ) ) return;
-		$this->applyLineRules( $line, $trim );
+		$this->emit( [ 'type' => 'line', 'text' => $line, 'trim' => $trim ] );
 	}
 
-	private function firstLineStop( $trim ) {
+	private function firstLineStopHint( $trim ) {
 		if( preg_match( '/^<!doctype\s+html\b/i', $trim )
 			|| preg_match( '/^<!--|<\/?[a-zA-Z][a-zA-Z0-9-]*[\s>\/]/', $trim ) ) {
 			return 'stop-html';
@@ -204,30 +230,56 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		case 'org-drawer':
 			return preg_match( '/^\s*:END:\s*$/i', $line );
 		default:
-			return false; // eof: scan to end
+			return false;
 		}
 	}
 
-	/** Fence-like openers: count hint, set scanEnd, return true if opened. */
 	private function openRegion( $line ) {
 		if( preg_match( '/^\s{0,3}(```|~~~)/', $line, $m ) ) {
-			$this->addHint( 'md-fence' );
+			$this->emit( [ 'type' => 'fence', 'hint' => 'md-fence' ] );
 			$this->scanEnd = 'md-fence';
 			$this->regionParam = $m[1][0];
 			return true;
 		}
 		if( preg_match( '/^\s*#\+begin_(\w+)\b/i', $line, $m ) ) {
-			$this->addHint( 'org-literal' );
+			$this->emit( [ 'type' => 'fence', 'hint' => 'org-literal' ] );
 			$this->scanEnd = 'org-literal';
 			$this->regionParam = $m[1];
 			return true;
 		}
 		if( preg_match( '/^\s*:[A-Za-z][A-Za-z0-9_-]*:\s*$/', $line ) ) {
-			$this->addHint( 'org-drawer' );
+			$this->emit( [ 'type' => 'fence', 'hint' => 'org-drawer' ] );
 			$this->scanEnd = 'org-drawer';
 			return true;
 		}
 		return false;
+	}
+
+	private function emit( array $event ) {
+		call_user_func( $this->downstreamEventSink, $event );
+	}
+}
+
+class TOGoS_TS1009_Parser_FormatHeuristicsHintCounter
+{
+	public $hints = [];
+	private $inListRun = false;
+
+	public function consumeEvent( array $event ) {
+		$type = $event['type'];
+		if( $type === 'content-line' ) {
+			$this->addHint( 'content-line' );
+			return;
+		}
+		if( $type === 'hint' || $type === 'fence' ) {
+			$this->addHint( $event['hint'] );
+			return;
+		}
+		if( $type === 'line' ) {
+			$this->applyLineRules( $event['text'], $event['trim'] );
+			return;
+		}
+		// eof: nothing to count
 	}
 
 	private function applyLineRules( $line, $trim ) {
@@ -237,30 +289,14 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		$this->rulePreformatLine( $line, $trim );
 	}
 
-	/** Ordered line rules. Each may add hints; none should set scanEnd. */
 	private function lineRuleMethods() {
 		return [
-			'ruleOrgDirective',
-			'ruleOrgHeadline',
-			'ruleOrgTodo',
-			'ruleOrgLink',
-			'ruleOrgDescriptionList',
-			'ruleOrgPlanning',
-			'ruleOrgDatestamp',
-			'ruleOrgDiaryTimestamp',
-			'ruleOrgTableSeparator',
-			'ruleMdAtxHeading',
-			'ruleMdLink',
-			'ruleMdRefdef',
-			'ruleMdSetext',
-			'ruleMdTableSeparator',
-			'ruleMdBold',
-			'ruleAtxH1',
-			'ruleQuote',
-			'ruleBullet',
-			'ruleOrderedItem',
-			'ruleTableRow',
-			'ruleInlineCode',
+			'ruleOrgDirective', 'ruleOrgHeadline', 'ruleOrgTodo', 'ruleOrgLink',
+			'ruleOrgDescriptionList', 'ruleOrgPlanning', 'ruleOrgDatestamp',
+			'ruleOrgDiaryTimestamp', 'ruleOrgTableSeparator', 'ruleMdAtxHeading',
+			'ruleMdLink', 'ruleMdRefdef', 'ruleMdSetext', 'ruleMdTableSeparator',
+			'ruleMdBold', 'ruleAtxH1', 'ruleQuote', 'ruleBullet',
+			'ruleOrderedItem', 'ruleTableRow', 'ruleInlineCode',
 		];
 	}
 
@@ -301,27 +337,5 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 
 	private function addHint( $name ) {
 		$this->hints[$name] = ( $this->hints[$name] ?? 0 ) + 1;
-	}
-
-	private static function summarizeHints( array $hints ) {
-		$summary = [
-			'org' => 0, 'md' => 0, 'generic' => 0, 'preformat' => 0, 'content' => 0,
-			'orgStrong' => 0, 'mdStrong' => 0, 'ambiguous' => 0,
-		];
-		foreach( $hints as $name => $count ) {
-			if( !isset( self::HINT_INFO[$name] ) ) continue;
-			[ $targets, $strength ] = self::HINT_INFO[$name];
-			$targetList = (array)$targets;
-			if( count( $targetList ) > 1 ) $summary['ambiguous'] += $count;
-			foreach( $targetList as $target ) {
-				if( !isset( $summary[$target] ) ) continue;
-				$summary[$target] += $count;
-				if( $strength === 'strong' ) {
-					if( $target === 'org' ) $summary['orgStrong'] += $count;
-					if( $target === 'md' ) $summary['mdStrong'] += $count;
-				}
-			}
-		}
-		return $summary;
 	}
 }
