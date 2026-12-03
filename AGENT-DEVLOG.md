@@ -1422,3 +1422,33 @@ re-reads fine after the sniff pass.
 Tests: stops per format, fence-masking both directions + unclosed,
 tie/ambiguity, declared-passthrough normalization, score() evidence
 shape, corpus trio (README/kitchen-sink/vocab .tef).
+
+## 2026-12-03 - Weak ties pick a side; diary timestamps exposed three rule bugs - Master Qwen (Qwen3.8 Flash)
+
+Architect: undeclared TEF entry content (3DPrintingData.tef) must not
+come back ambiguous from weak signals -- "we should pick one". House
+default = text/org (the file's own tef:content-type declarations, and
+the convention that undeclared entry bodies feed the org parser).
+decide() now reserves text/x-ambiguous-markup for ties where a STRONG
+RULE FIRED ON BOTH SIDES (tracked via score-report 'strong' flags,
+per-rule not per-total: seven shared bullets are still weak), weak
+ties -> ORG.
+
+Running the whole file's undeclared entries through the guesser then
+surfaced three real false positives (probe the data!):
+- p2339's "[2026-01-16T14]:" line stopped as application/json: the [
+  tell accepted bare digits. Json tell now needs ", {, or a bare [
+  line; "[1,2,3]" documents as guessing plain (accepted limitation --
+  architect scoped json to braces).
+- p1297's diary "[2026-11-30]: note" matched the md REFDEF pattern
+  (STRONG!) -- refdef now refuses [2026- starts, and bracketed ISO
+  dates got their own org STRONG rule (diary format is this corpus's
+  bread and butter).
+- p2160's "> " email-quote lines scored markdown-only; org notes
+  quote the same way -- blockquotes became a both-side WEAK rule.
+Also fixed tells naming: both-side rules share their regex-derived
+name instead of everything claiming 'shared-bullet'.
+
+Net: 350+ entry bodies in 3DPrintingData.tef, zero ambiguous; ~40 org
+(the ones with real structure), rest plain prose. Full file + suite
+corpus tests agree. 24/260/734.

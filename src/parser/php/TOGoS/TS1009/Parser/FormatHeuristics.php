@@ -12,10 +12,12 @@
  * language is content, never evidence -- and add one STRONG hint for
  * their owning format; everything else adds weighted hints
  * (STRONG/WEAK/TRACE) summed per candidate. decide() then picks the
- * summed winner, reports text/x-ambiguous-markup when org and markdown
- * hints are close AND strong, and falls back to text/plain when nothing
- * markup-specific appeared (leading whitespace / box-drawing density
- * make that call confident rather than desperate).
+ * summed winner, reports text/x-ambiguous-markup only when a STRONG rule
+ * fired on BOTH sides and the totals stay close (weak shared hints,
+ * however accumulated, tie-break to the house default text/org), and
+ * falls back to text/plain when nothing markup-specific appeared
+ * (leading whitespace / box-drawing density make that call confident
+ * rather than desperate).
  *
  * guessType() is the full verb; score()/decide() are exposed so a
  * client (C15004) can apply its own tail policy to the same evidence.
@@ -52,6 +54,7 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 				TOGoS_TS1009_Common_ContentTypes::MARKDOWN => 0.0,
 			],
 			'tells' => [],
+			'strong' => [], // mimes with at least one fired STRONG rule
 			'firstFence' => null,
 			'preformatLines' => 0,
 			'lines' => 0,
@@ -108,9 +111,18 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		if( $report['preformatLines'] >= 3 && $markup <= self::WEAK ) {
 			return TOGoS_TS1009_Common_ContentTypes::PLAIN;
 		}
-		if( $org == $md ) return TOGoS_TS1009_Common_ContentTypes::AMBIGUOUS;
-		if( min( $org, $md ) >= self::WEAK && abs( $org - $md ) < self::WEAK ) {
-			return TOGoS_TS1009_Common_ContentTypes::AMBIGUOUS;
+		if( abs( $org - $md ) < self::WEAK ) { // close call
+			// only genuinely conflicting STRONG evidence (a fired strong
+			// rule on each side) is ambiguous; ties of merely-shared hints,
+			// however accumulated, resolve to the house default -- text/org,
+			// matching TEF-entry conventions where undeclared content feeds
+			// the org parser
+			$strong = $report['strong'] ?? [];
+			if( !empty( $strong[TOGoS_TS1009_Common_ContentTypes::ORG] )
+				&& !empty( $strong[TOGoS_TS1009_Common_ContentTypes::MARKDOWN] ) ) {
+				return TOGoS_TS1009_Common_ContentTypes::AMBIGUOUS;
+			}
+			return TOGoS_TS1009_Common_ContentTypes::ORG;
 		}
 		return $org > $md
 			? TOGoS_TS1009_Common_ContentTypes::ORG
@@ -124,7 +136,7 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 			return TOGoS_TS1009_Common_ContentTypes::HTML;
 		}
 		if( preg_match( '/^<\?xml\b/i', $trim ) ) return TOGoS_TS1009_Common_ContentTypes::XML;
-		if( preg_match( '/^\{/', $trim ) || preg_match( '/^\[(?:\s*["{0-9-]|\s*$)/', $trim ) ) {
+		if( preg_match( '/^\{/', $trim ) || preg_match( '/^\[(?:\s*["{]|\s*$)/', $trim ) ) {
 			return TOGoS_TS1009_Common_ContentTypes::JSON;
 		}
 		return null;
@@ -167,15 +179,16 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 			[ '/^\s*(?:[-*+]\s+)?\S.*\s::(\s|$)/', $org, self::STRONG ], // description lists
 			[ '/^\s*(?:SCHEDULED|DEADLINE):/', $org, self::WEAK ],
 			[ '/<\d{4}-\d{2}-\d{2}/', $org, self::WEAK ],
+			[ '/^\s*\[\d{4}-\d{2}-\d{2}[^\]]*\]/', $org, self::STRONG ], // diary timestamps
 			[ '/^\s*\|[-+ |]*\+[-+ |]*\|?\s*$/', $org, self::WEAK ], // |---+---| separator
 			// markdown-specific
 			[ '/^\s{0,3}#{2,6}\s/', $md, self::STRONG ],
 			[ '/\[[^\]\[]*\]\([^)]*\)/', $md, self::STRONG ],
-			[ '/^[ ]{0,3}\[[^\]]+\]:\s/', $md, self::STRONG ],
+			[ '/^[ ]{0,3}\[(?!\d{4}-)[^\]]+\]:\s/', $md, self::STRONG ], // refdef (dates are diary lines)
 			[ '/^\s*=+\s*$/', $md, self::WEAK ],
 			[ '/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/', $md, self::WEAK ],
 			[ '/(?<![*\s])\*\*[^\s*][^*]*\*\*(?!\*)/', $md, self::WEAK ],
-			[ '/^\s{0,3}>\s/', $md, self::WEAK ],
+			[ '/^\s{0,3}>\s/', 'both', self::WEAK ],               // quotes: both formats use them
 			// ambiguous by nature: half point each (architect's scoring)
 			[ '/^\s*[-*+]\s/', 'both', self::WEAK ],
 			[ '/^\s{0,3}#\s/', $md, self::WEAK ],           // ATX h1 vs org comment
@@ -184,8 +197,8 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		foreach( $rules as [ $re, $type, $w ] ) {
 			if( !preg_match( $re, $line ) ) continue;
 			if( $type === 'both' ) {
-				self::hint( $st, $org, 'shared-bullet', $w );
-				self::hint( $st, $md, 'shared-bullet', $w );
+				self::hint( $st, $org, self::ruleName( $re ), $w );
+				self::hint( $st, $md, self::ruleName( $re ), $w );
 			} else {
 				self::hint( $st, $type, self::ruleName( $re ), $w );
 			}
@@ -199,6 +212,7 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 	private static function hint( array &$st, $mime, $name, $weight ) {
 		$st['scores'][$mime] += $weight;
 		$st['tells'][$name] = ( $st['tells'][$name] ?? 0 ) + 1;
+		if( $weight >= self::STRONG ) $st['strong'][$mime] = true;
 	}
 
 	private function __construct() {} // static-only
