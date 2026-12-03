@@ -11,7 +11,10 @@
  * mask everything until their closer -- an embedded example in another
  * language is content, never evidence -- and add one STRONG hint for
  * their owning format; everything else adds weighted hints
- * (STRONG/WEAK/TRACE) summed per candidate. decide() then picks the
+ * (STRONG/WEAK/TRACE). Syntax shared by both dialects (- bullets, >
+ * quotes) tallies in a separate 'shared' bucket rather than inflating
+ * both totals: it proves "markup of some kind", not which one.
+ * decide() then picks the
  * summed winner, reports text/x-ambiguous-markup only when a STRONG rule
  * fired on BOTH sides and the totals stay close (weak shared hints,
  * however accumulated, tie-break to the house default text/org), and
@@ -43,7 +46,9 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 
 	/**
 	 * One pass over the lines.
-	 * @return array {stop:?string, scores:{mime:float}, tells:{rule:int},
+	 * @return array {stop:?string, scores:{org:float, markdown:float},
+	 *         shared:float (non-discriminating markup hints),
+	 *         tells:{rule:int}, strong:{mime:true},
 	 *         firstFence: {kind,line}|null, preformatLines:int, lines:int}
 	 */
 	public static function score( Nife_Blob $source ) {
@@ -53,6 +58,7 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 				TOGoS_TS1009_Common_ContentTypes::ORG => 0.0,
 				TOGoS_TS1009_Common_ContentTypes::MARKDOWN => 0.0,
 			],
+			'shared' => 0.0, // markup-ish evidence that cannot discriminate
 			'tells' => [],
 			'strong' => [], // mimes with at least one fired STRONG rule
 			'firstFence' => null,
@@ -106,17 +112,27 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		if( $report['stop'] !== null ) return $report['stop'];
 		$org = $report['scores'][TOGoS_TS1009_Common_ContentTypes::ORG];
 		$md = $report['scores'][TOGoS_TS1009_Common_ContentTypes::MARKDOWN];
-		if( $org == 0.0 && $md == 0.0 ) return TOGoS_TS1009_Common_ContentTypes::PLAIN;
+		$shared = $report['shared'] ?? 0.0;
+		if( $org == 0.0 && $md == 0.0 ) {
+			// zero discrimination between the formats: shared syntax means
+			// "markup of SOME kind" (house default org), while dominant
+			// preformat evidence overrules even that
+			if( $shared > 0.0 ) {
+				return $report['preformatLines'] >= 3
+					? TOGoS_TS1009_Common_ContentTypes::PLAIN
+					: TOGoS_TS1009_Common_ContentTypes::ORG;
+			}
+			return TOGoS_TS1009_Common_ContentTypes::PLAIN;
+		}
 		$markup = max( $org, $md );
 		if( $report['preformatLines'] >= 3 && $markup <= self::WEAK ) {
 			return TOGoS_TS1009_Common_ContentTypes::PLAIN;
 		}
-		if( abs( $org - $md ) < self::WEAK ) { // close call
-			// only genuinely conflicting STRONG evidence (a fired strong
-			// rule on each side) is ambiguous; ties of merely-shared hints,
-			// however accumulated, resolve to the house default -- text/org,
-			// matching TEF-entry conventions where undeclared content feeds
-			// the org parser
+		if( abs( $org - $md ) < self::TRACE ) { // effectively tied
+			// shared evidence no longer reaches this branch (it is tallied
+			// separately); a tie here means format-specific hints genuinely
+			// conflict -- ambiguous when STRONG rules fired on both sides,
+			// house-default org otherwise
 			$strong = $report['strong'] ?? [];
 			if( !empty( $strong[TOGoS_TS1009_Common_ContentTypes::ORG] )
 				&& !empty( $strong[TOGoS_TS1009_Common_ContentTypes::MARKDOWN] ) ) {
@@ -166,7 +182,7 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		return null;
 	}
 
-	/** Per-line hint rules (name => [regex, type-or-both, weight]). */
+	/** Per-line hint rules ([regex, type (or 'both' => shared bucket), weight]). */
 	private static function applyRules( $line, array &$st ) {
 		$org = TOGoS_TS1009_Common_ContentTypes::ORG;
 		$md = TOGoS_TS1009_Common_ContentTypes::MARKDOWN;
@@ -197,8 +213,9 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		foreach( $rules as [ $re, $type, $w ] ) {
 			if( !preg_match( $re, $line ) ) continue;
 			if( $type === 'both' ) {
-				self::hint( $st, $org, self::ruleName( $re ), $w );
-				self::hint( $st, $md, self::ruleName( $re ), $w );
+				$st['shared'] += $w;
+				$tellName = self::ruleName( $re );
+				$st['tells'][$tellName] = ( $st['tells'][$tellName] ?? 0 ) + 1;
 			} else {
 				self::hint( $st, $type, self::ruleName( $re ), $w );
 			}

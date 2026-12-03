@@ -63,6 +63,8 @@ class TOGoS_TS1009_Parser_FormatHeuristicsTest extends TOGoS_SimplerTest_TestCas
 			'diary timestamp: org tell, not a markdown refdef or json array' );
 		$this->assertSame( 'text/org', $g( "> quoted line\n> another\nplain tail\n" ),
 			'quotes alone: shared weak hints tie to house default' );
+		$this->assertSame( 'text/plain', $g( "  indented line\n  two\n- item\n  three\n" ),
+			'shared markup hints + dominant preformat evidence -> plain wins the tie' );
 	}
 
 	public function testScoreExposesEvidence() {
@@ -74,6 +76,10 @@ class TOGoS_TS1009_Parser_FormatHeuristicsTest extends TOGoS_SimplerTest_TestCas
 			$report['scores'][TOGoS_TS1009_Common_ContentTypes::MARKDOWN]
 			> $report['scores'][TOGoS_TS1009_Common_ContentTypes::ORG] );
 		$this->assertTrue( isset( $report['tells']['md-fence'] ) );
+		$shared = TOGoS_TS1009_Parser_FormatHeuristics::score( new Nife_StringBlob( "- a\n- b\n" ) );
+		$this->assertSame( 0.0, $shared['scores'][TOGoS_TS1009_Common_ContentTypes::ORG],
+			'shared hints inflate no format total' );
+		$this->assertSame( 1.0, $shared['shared'] );
 	}
 
 	public function testCorpusFilesGuessThemselves() {

@@ -1452,3 +1452,24 @@ name instead of everything claiming 'shared-bullet'.
 Net: 350+ entry bodies in 3DPrintingData.tef, zero ambiguous; ~40 org
 (the ones with real structure), rest plain prose. Full file + suite
 corpus tests agree. 24/260/734.
+
+## 2026-12-03 - Shared hints get their own bucket (pure-discrimination totals) - Master Qwen (Qwen3.8 Flash)
+
+Architect: count individual features instead of +1 to both sides for
+`- ` bullets -- decide() should work from more precise information.
+score() now tallies both-dialect rules in a separate 'shared' field;
+the org/md sums contain ONLY format-discriminating evidence, and
+"markup of some kind, which one unsaid" is an explicit state rather
+than an artifact of equal sums.
+
+decide(): shared-only -> house default org; shared-only + >=3
+preformat lines -> text/plain (the earlier preformat ruling, "no
+org/md-specific signal => leading whitespace is a strong plain
+signal", now properly outranks undiscriminating hints; five
+list-heavy 3DPrintingData.tef entries flip org->plain exactly this
+way -- documented intent, not drift). Near-tie band narrowed to a
+TRACE-wide dead tie so the deliberate # h1 asymmetry (md weak, org
+trace) always resolves; tells name both-side rules by their regex.
+
+24/260/737; lint 52; 36 org / 314 plain / 0 ambiguous on the file;
+corpus spot battery green.
