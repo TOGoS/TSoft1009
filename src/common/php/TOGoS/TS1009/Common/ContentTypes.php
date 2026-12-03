@@ -3,8 +3,7 @@
 /**
  * Content-type vocabulary: canonical MIME strings for the formats this
  * library speaks, plus pure-string utilities (normalization of declared
- * types, extension mapping). No scanning logic lives here -- guessing
- * from content is TOGoS_TS1009_Parser_FormatHeuristics.
+ * types, extension mapping).
  */
 class TOGoS_TS1009_Common_ContentTypes
 {
@@ -15,6 +14,7 @@ class TOGoS_TS1009_Common_ContentTypes
 	public const XML = 'application/xml';
 	public const JSON = 'application/json';
 	public const PLAIN = 'text/plain';
+	// Markdownish text of ambiguous exact format (could be Org, Markdown, ...)
 	public const AMBIGUOUS = 'text/x-ambiguous-markup';
 
 	/** Declared-type aliases seen in the wild that map to a canonical type. */
