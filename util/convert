@@ -52,7 +52,8 @@ usage: $me [options] [input-file]
   -i/<format> <file|->  input of an explicit format ('-' = stdin)
   -o/<format> <path|->  output; repeatable ('-' = stdout)
   [input-file]          bare argument is the input; format guessed from
-                        the extension (use '-i/<format> -' for stdin)
+                        the extension, else by content scanning
+                        (Parser_FormatHeuristics); '-' means stdin
   formats:              org, md|markdown, html, tef, json
                         (json = lossless tree transport)
   --allow-naughty-urls  keep executable-scheme url targets (javascript:,
@@ -136,10 +137,9 @@ if( $inputPath === null ) fail( 'no input given (see --help)' );
 if( $outputs === [] ) {
 	fwrite( STDERR, "convert: you didn't indicate any outputs; this will heat your CPU but not output anything\n" );
 }
-if( $inputFormat === null ) {
+if( $inputFormat === null && $inputPath !== '-' ) {
 	$fmt = canon( pathinfo( $inputPath, PATHINFO_EXTENSION ) );
-	if( $fmt === null ) fail( "cannot guess the format of '$inputPath'; use -i<format>" );
-	$inputFormat = $fmt;
+	if( $fmt !== null ) $inputFormat = $fmt; // else: content-sniff below, after the blob exists
 }
 
 // --- read + parse ---
@@ -158,6 +158,24 @@ if( $inputPath === '-' ) {
 	$source = new Nife_FileBlob( $inputPath ); // canonical parse input
 	$inputLen = (int)filesize( $inputPath );
 	$ref = $inputPath;
+}
+
+if( $inputFormat === null ) {
+	// extension did not resolve: ask the line scanner (README.md, say,
+	// or content piped to stdin under a bare '-')
+	$mime = TOGoS_TS1009_Parser_FormatHeuristics::guessType( $source );
+	$byMime = [
+		TOGoS_TS1009_Common_ContentTypes::ORG => 'org',
+		TOGoS_TS1009_Common_ContentTypes::MARKDOWN => 'md',
+		TOGoS_TS1009_Common_ContentTypes::TEF => 'tef',
+		TOGoS_TS1009_Common_ContentTypes::HTML => 'html',
+		TOGoS_TS1009_Common_ContentTypes::JSON => 'json',
+	];
+	if( !isset( $byMime[$mime] ) ) {
+		fail( "content looks like $mime, which convert has no parser for; use -i/<format> if you know better" );
+	}
+	$inputFormat = $byMime[$mime];
+	fwrite( STDERR, "convert: input format not given; content sniffing says $mime (-> $inputFormat)\n" );
 }
 
 switch( $inputFormat ) {

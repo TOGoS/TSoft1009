@@ -111,6 +111,10 @@ $restored = TOGoS_TS1009_Common_JSON::parse( $encoded );              // tree; b
 // diagnostics — collect Warning nodes from anywhere in the tree, then summarize
 $warnings = TOGoS_TS1009_Common_Diagnostics::collect( $tree );        // array of nodes
 $report   = TOGoS_TS1009_Common_Diagnostics::summarize( $warnings );  // string, "L5C2...L5C9: msg"
+
+// content-type guessing — naive line scan; declared types win, text/org|
+// text/markdown/text/x-tef/text/html|xml/json/plain or x-ambiguous-markup
+$type = TOGoS_TS1009_Parser_FormatHeuristics::guessType( $blobOrString ); // or ( $x, $declared )
 ```
 
 Other helpers: `TOGoS_TS1009_Common_NodeTypes` (classRefs, flavors,

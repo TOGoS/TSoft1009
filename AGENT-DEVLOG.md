@@ -1377,3 +1377,48 @@ My own new test tripped the taint refusal on its reparse step (parse
 returns tainted; format demands untainted) -- the forcing function
 bit the author within minutes of landing, which is honestly the
 strongest usability review the taint handshake could ask for.
+
+## 2026-12-03 - Content-type guessing: deliberately naive line scan - Master Qwen (Qwen3.8 Flash)
+
+Long design churn (composable FormatScoringFunctions, parallel push-
+sinks wrapping the real parsers, shared region-ownership scans) ended
+with the architect's ruling: "a 'good' design for this is so non-
+obvious, better to do something straightforward that directly reflects
+my naive line-by-line algorithm, even if the framework isn't super
+duper general." Implemented that; redesign later if a better idea
+proves itself.
+
+Shape: Common_ContentTypes = pure-string home for the canonical MIME
+constants (text/org chosen by the architect over text/x-org; normalize
+maps x-org/org-mode/text/tef/etc. onto them, strips ;params) +
+fromExtension. Parser_FormatHeuristics = guessType($blobOrString,
+$declared=null), declared-wins, else one LineSplitter pass:
+ - first non-blank line: <!doctype html|tag|<?xml|{/[-digit  => stop
+   html/xml/json (only tells for those formats for now -- their parsers
+   are absent/shallow; the architect scoped them to easy noticing)
+ - '='-letter at column zero => stop TEF (setext '====' safe: needs a
+   letter)
+ - fence openers (```/~~~, #+begin_, :DRAWER:) count STRONG for their
+   owner and MASK the body to the closer: embedded examples in another
+   language are content, never evidence; unclosed masks to EOF (the
+   naive cost, documented)
+ - shared syntax (- bullets, single-* headline-vs-bullet, bare # h1-
+   vs-comment) splits the half-points per the architect's spec
+ - decide: tie or near-tie among >=WEAK scores => x-ambiguous-markup;
+   zero signals => text/plain, with preformat hints (indent/box-drawing
+   lines) breaking weak-signal ties toward plain
+score() returns the raw report (scores, tells, FIRST fence kind+line,
+preformatLines) and decide() is pure over it -- exposed as the two
+reusable pieces the architect asked for, since the composite framework
+got cut.
+
+util/convert: unresolved bare-argument extension now sniffs (stderr
+note naming the guess); text/plain and unknown stops fail with a
+telling message instead of the old "cannot guess" dead end. Verified:
+16 real corpus files (all S0036 vocab/*.tef, 9 random ProjectNotes
+.org incl. the 1.2MB log, both .md docs) all guess correctly; FileBlob
+re-reads fine after the sniff pass.
+
+Tests: stops per format, fence-masking both directions + unclosed,
+tie/ambiguity, declared-passthrough normalization, score() evidence
+shape, corpus trio (README/kitchen-sink/vocab .tef).

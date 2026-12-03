@@ -1,0 +1,205 @@
+<?php
+
+/**
+ * Naive line-by-line content-type guessing for markup-ish text.
+ *
+ * The algorithm is deliberately simple (it generalizes poorly, per the
+ * architect, and a fancier framework was not obviously better): walk the
+ * lines; some shapes are OBVIOUS and stop the scan (a first non-blank
+ * line starting with '<'/'<?xml'/'{'/'[', an '='-word entry line at
+ * column zero => TEF); fence-like openers (```/~~~, #+begin_, :DRAWER:)
+ * mask everything until their closer -- an embedded example in another
+ * language is content, never evidence -- and add one STRONG hint for
+ * their owning format; everything else adds weighted hints
+ * (STRONG/WEAK/TRACE) summed per candidate. decide() then picks the
+ * summed winner, reports text/x-ambiguous-markup when org and markdown
+ * hints are close AND strong, and falls back to text/plain when nothing
+ * markup-specific appeared (leading whitespace / box-drawing density
+ * make that call confident rather than desperate).
+ *
+ * guessType() is the full verb; score()/decide() are exposed so a
+ * client (C15004) can apply its own tail policy to the same evidence.
+ */
+class TOGoS_TS1009_Parser_FormatHeuristics
+{
+	private const STRONG = 2.0;
+	private const WEAK = 0.5;
+	private const TRACE = 0.25;
+
+	/**
+	 * @param Nife_Blob|string $source
+	 * @param string|null $declared if non-blank, wins outright (normalized)
+	 * @return string a canonical MIME type
+	 */
+	public static function guessType( $source, $declared = null ) {
+		if( is_string( $source ) ) $source = new Nife_StringBlob( $source );
+		if( $declared !== null && trim( $declared ) !== '' ) {
+			return TOGoS_TS1009_Common_ContentTypes::normalize( $declared );
+		}
+		return self::decide( self::score( $source ) );
+	}
+
+	/**
+	 * One pass over the lines.
+	 * @return array {stop:?string, scores:{mime:float}, tells:{rule:int},
+	 *         firstFence: {kind,line}|null, preformatLines:int, lines:int}
+	 */
+	public static function score( Nife_Blob $source ) {
+		$st = [
+			'stop' => null,
+			'scores' => [
+				TOGoS_TS1009_Common_ContentTypes::ORG => 0.0,
+				TOGoS_TS1009_Common_ContentTypes::MARKDOWN => 0.0,
+			],
+			'tells' => [],
+			'firstFence' => null,
+			'preformatLines' => 0,
+			'lines' => 0,
+		];
+		$region = null; // [kind, closer regex]
+		$seenContent = false;
+
+		$consume = function ( $token ) use ( &$st, &$region, &$seenContent ) {
+			if( $token === null || $st['stop'] !== null ) return;
+			$line = $token['text'];
+			$lineNo = (int)$token['sourceLocation']['startLine'] + 1;
+			$st['lines']++;
+			if( trim( $line ) === '' ) return;
+			$trim = trim( $line );
+
+			if( !$seenContent ) {
+				$seenContent = true;
+				$st['stop'] = self::firstLineStop( $trim, $lineNo );
+				if( $st['stop'] !== null ) return;
+			}
+			if( $region !== null ) {
+				if( preg_match( $region[1], $line ) ) $region = null; // closer: content, not evidence
+				return; // masked body: content, not evidence
+			}
+			if( preg_match( '/^=[a-zA-Z]/', $line ) ) { // column-zero entry marker: TEF is obvious
+				$st['stop'] = TOGoS_TS1009_Common_ContentTypes::TEF;
+				return;
+			}
+			$region = self::openRegion( $line, $lineNo, $st );
+			if( $region !== null ) return; // the opener already counted
+			self::applyRules( $line, $st );
+			if( preg_match( '/^([ \t]{2,}|\t)\S/', $line )
+				|| preg_match( '/[+|\/\\\\_=~-]{6,}/', $trim ) ) {
+				++$st['preformatLines'];
+			}
+		};
+
+		$splitter = new TOGoS_TS1009_Common_LineSplitter( 'guess', $consume );
+		$source->writeTo( $splitter );
+		$splitter( null );
+		return $st;
+	}
+
+	/**
+	 * @param array $report from score()
+	 * @return string canonical MIME type
+	 */
+	public static function decide( array $report ) {
+		if( $report['stop'] !== null ) return $report['stop'];
+		$org = $report['scores'][TOGoS_TS1009_Common_ContentTypes::ORG];
+		$md = $report['scores'][TOGoS_TS1009_Common_ContentTypes::MARKDOWN];
+		if( $org == 0.0 && $md == 0.0 ) return TOGoS_TS1009_Common_ContentTypes::PLAIN;
+		$markup = max( $org, $md );
+		if( $report['preformatLines'] >= 3 && $markup <= self::WEAK ) {
+			return TOGoS_TS1009_Common_ContentTypes::PLAIN;
+		}
+		if( $org == $md ) return TOGoS_TS1009_Common_ContentTypes::AMBIGUOUS;
+		if( min( $org, $md ) >= self::WEAK && abs( $org - $md ) < self::WEAK ) {
+			return TOGoS_TS1009_Common_ContentTypes::AMBIGUOUS;
+		}
+		return $org > $md
+			? TOGoS_TS1009_Common_ContentTypes::ORG
+			: TOGoS_TS1009_Common_ContentTypes::MARKDOWN;
+	}
+
+	/** Obvious-on-sight verdict for the first non-blank line, else null. */
+	private static function firstLineStop( $trim, $lineNo ) {
+		if( preg_match( '/^<!doctype\s+html\b/i', $trim )
+			|| preg_match( '/^<!--|<\/?[a-zA-Z][a-zA-Z0-9-]*[\s>\/]/', $trim ) ) {
+			return TOGoS_TS1009_Common_ContentTypes::HTML;
+		}
+		if( preg_match( '/^<\?xml\b/i', $trim ) ) return TOGoS_TS1009_Common_ContentTypes::XML;
+		if( preg_match( '/^\{/', $trim ) || preg_match( '/^\[(?:\s*["{0-9-]|\s*$)/', $trim ) ) {
+			return TOGoS_TS1009_Common_ContentTypes::JSON;
+		}
+		return null;
+	}
+
+	/**
+	 * Fence-like openers: count ONE strong hint for the owning format and
+	 * return [kind, closer-pattern] to mask the body; null if not one.
+	 */
+	private static function openRegion( $line, $lineNo, array &$st ) {
+		if( preg_match( '/^\s{0,3}(```|~~~)/', $line, $m ) ) {
+			self::hint( $st, TOGoS_TS1009_Common_ContentTypes::MARKDOWN, 'md-fence', self::STRONG );
+			if( $st['firstFence'] === null ) $st['firstFence'] = [ 'kind' => 'md-fence', 'line' => $lineNo ];
+			$c = $m[1][0]; // same char, 3+ at line start closes
+			return [ 'md-fence', '/^\s{0,3}'.$c.'{3,}\s*$/' ];
+		}
+		if( preg_match( '/^\s*#\+begin_(\w+)\b/i', $line, $m ) ) {
+			self::hint( $st, TOGoS_TS1009_Common_ContentTypes::ORG, 'org-literal', self::STRONG );
+			if( $st['firstFence'] === null ) $st['firstFence'] = [ 'kind' => 'org-literal', 'line' => $lineNo ];
+			return [ 'org-literal', '/^\s*#\+end_'.preg_quote( $m[1], '/' ).'\b/i' ];
+		}
+		if( preg_match( '/^\s*:[A-Za-z][A-Za-z0-9_-]*:\s*$/', $line ) ) {
+			self::hint( $st, TOGoS_TS1009_Common_ContentTypes::ORG, 'org-drawer', self::STRONG );
+			if( $st['firstFence'] === null ) $st['firstFence'] = [ 'kind' => 'org-drawer', 'line' => $lineNo ];
+			return [ 'org-drawer', '/^\s*:END:\s*$/i' ];
+		}
+		return null;
+	}
+
+	/** Per-line hint rules (name => [regex, type-or-both, weight]). */
+	private static function applyRules( $line, array &$st ) {
+		$org = TOGoS_TS1009_Common_ContentTypes::ORG;
+		$md = TOGoS_TS1009_Common_ContentTypes::MARKDOWN;
+		$rules = [
+			// org-specific
+			[ '/^\s*#\+\w/', $org, self::STRONG ],
+			[ '/^\s*\*{2,}\s/', $org, self::STRONG ],      // multi-star headline: never a md bullet
+			[ '/^\s*\*+\s+(?:TODO|DONE|WAITING|CANCELLED|REPEAT)\b/', $org, self::STRONG ],
+			[ '/\[\[.*?\]\]/', $org, self::STRONG ],        // [[target][desc]]
+			[ '/^\s*(?:[-*+]\s+)?\S.*\s::(\s|$)/', $org, self::STRONG ], // description lists
+			[ '/^\s*(?:SCHEDULED|DEADLINE):/', $org, self::WEAK ],
+			[ '/<\d{4}-\d{2}-\d{2}/', $org, self::WEAK ],
+			[ '/^\s*\|[-+ |]*\+[-+ |]*\|?\s*$/', $org, self::WEAK ], // |---+---| separator
+			// markdown-specific
+			[ '/^\s{0,3}#{2,6}\s/', $md, self::STRONG ],
+			[ '/\[[^\]\[]*\]\([^)]*\)/', $md, self::STRONG ],
+			[ '/^[ ]{0,3}\[[^\]]+\]:\s/', $md, self::STRONG ],
+			[ '/^\s*=+\s*$/', $md, self::WEAK ],
+			[ '/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/', $md, self::WEAK ],
+			[ '/(?<![*\s])\*\*[^\s*][^*]*\*\*(?!\*)/', $md, self::WEAK ],
+			[ '/^\s{0,3}>\s/', $md, self::WEAK ],
+			// ambiguous by nature: half point each (architect's scoring)
+			[ '/^\s*[-*+]\s/', 'both', self::WEAK ],
+			[ '/^\s{0,3}#\s/', $md, self::WEAK ],           // ATX h1 vs org comment
+			[ '/^\s{0,3}#\s/', $org, self::TRACE ],
+		];
+		foreach( $rules as [ $re, $type, $w ] ) {
+			if( !preg_match( $re, $line ) ) continue;
+			if( $type === 'both' ) {
+				self::hint( $st, $org, 'shared-bullet', $w );
+				self::hint( $st, $md, 'shared-bullet', $w );
+			} else {
+				self::hint( $st, $type, self::ruleName( $re ), $w );
+			}
+		}
+	}
+
+	private static function ruleName( $re ) {
+		return 'rule:'.substr( $re, 1, 24 );
+	}
+
+	private static function hint( array &$st, $mime, $name, $weight ) {
+		$st['scores'][$mime] += $weight;
+		$st['tells'][$name] = ( $st['tells'][$name] ?? 0 ) + 1;
+	}
+
+	private function __construct() {} // static-only
+}
