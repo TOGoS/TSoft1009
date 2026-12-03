@@ -188,9 +188,8 @@ class TOGoS_TS1009_Parser_FormatHeuristicsRegionParser
 			return; // masked region or obvious-stop tail
 		}
 
-		$trim = trim( $line );
 		if( $this->contentLineCount === 1 ) {
-			$stopHint = $this->firstLineStopHint( $trim );
+			$stopHint = $this->firstLineStopHint( trim( $line ) );
 			if( $stopHint !== null ) {
 				$this->emit( [ 'type' => 'hint', 'hint' => $stopHint ] );
 				$this->scanEnd = 'eof';
@@ -205,7 +204,7 @@ class TOGoS_TS1009_Parser_FormatHeuristicsRegionParser
 		}
 
 		if( $this->openRegion( $line ) ) return;
-		$this->emit( [ 'type' => 'line', 'text' => $line, 'trim' => $trim ] );
+		$this->emit( [ 'type' => 'line', 'text' => $line ] );
 	}
 
 	private function firstLineStopHint( $trim ) {
@@ -276,13 +275,14 @@ class TOGoS_TS1009_Parser_FormatHeuristicsHintCounter
 			return;
 		}
 		if( $type === 'line' ) {
-			$this->applyLineRules( $event['text'], $event['trim'] );
+			$this->applyLineRules( $event['text'] );
 			return;
 		}
 		// eof: nothing to count
 	}
 
-	private function applyLineRules( $line, $trim ) {
+	private function applyLineRules( $line ) {
+		$trim = trim( $line );
 		foreach( $this->lineRuleMethods() as $method ) {
 			$this->$method( $line, $trim );
 		}
