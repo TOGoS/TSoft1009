@@ -1599,3 +1599,10 @@ that bridge, crossed by construction rather than by design).
 
 Behavior-pinned again: suite 743 unchanged; probe battery and corpus
 files byte-identical.
+
+## 12-03 - HintCounter -> HintScanner (it emits, the leaf counts) - Master Qwen (Qwen3.8 Flash)
+
+Architect: the class never counted after the sink-chain refactor --
+counting is the leaf closure's job; the stage scans lines/events and
+emits hint names. Renamed class + $scanner var + countLine->scanLine,
+docblock wording to match. Pure rename: 743 unchanged.

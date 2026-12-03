@@ -6,7 +6,7 @@
  * Model: a chain of push-sink stages (each __constructs with a
  * downstream callable, each __invokes its payload) -- LineSplitter ->
  * region parser (masks fenced regions, emits content-line/hint/line
- * events) -> hint counter (applies line rules, emits hint names) ->
+ * events) -> hint scanner (applies line rules, emits hint names) ->
  * counting closure. score() assembles the chain and returns ONLY the
  * count map -- pure evidence, no policy. decide() owns classification
  * (HINT_INFO) and every threshold.
@@ -76,17 +76,17 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 
 	/**
 	 * One pass over the lines: LineSplitter -> RegionParser ->
-	 * HintCounter -> accumulating closure, each stage a push sink.
+	 * HintScanner -> accumulating closure, each stage a push sink.
 	 * @return array<string,int> hint counts
 	 */
 	public static function score( Nife_Blob $source ) {
 		$hints = [];
-		$counter = new TOGoS_TS1009_Parser_FormatHeuristicsHintCounter(
+		$scanner = new TOGoS_TS1009_Parser_FormatHeuristicsHintScanner(
 			static function ( $name ) use ( &$hints ) {
 				$hints[$name] = ( $hints[$name] ?? 0 ) + 1;
 			}
 		);
-		$parser = new TOGoS_TS1009_Parser_FormatHeuristicsRegionParser( $counter );
+		$parser = new TOGoS_TS1009_Parser_FormatHeuristicsRegionParser( $scanner );
 		$lineSplitter = new TOGoS_TS1009_Common_LineSplitter( 'guess', $parser );
 		$source->writeTo( $lineSplitter );
 		$lineSplitter( null );
@@ -169,7 +169,7 @@ class TOGoS_TS1009_Parser_FormatHeuristics
  * Line sink from LineSplitter; tracks masking state and emits events:
  *   {type:'content-line'}                     every non-blank line
  *   {type:'hint', name:'...'}                 stops, fences, regions
- *   {type:'line', text:'...'}                 unmasked content for the counter's rules
+ *   {type:'line', text:'...'}                 unmasked content for the scanner's rules
  *
  * Masking is one variable: $closer, a function of (line) returning
  * true when the region ends. A stop sets a never-closing closer to
@@ -273,7 +273,7 @@ class TOGoS_TS1009_Parser_FormatHeuristicsRegionParser
  * rule (preformat vs list-continuation) a closure setting
  * $state->inListRun.
  */
-class TOGoS_TS1009_Parser_FormatHeuristicsHintCounter
+class TOGoS_TS1009_Parser_FormatHeuristicsHintScanner
 {
 	/** @var callable(string $hintName):void */
 	private $downstream;
@@ -296,7 +296,7 @@ class TOGoS_TS1009_Parser_FormatHeuristicsHintCounter
 			$this->emitHint( $event['name'] );
 			return;
 		case 'line':
-			$this->countLine( $event['text'] );
+			$this->scanLine( $event['text'] );
 			return;
 		}
 	}
@@ -305,7 +305,7 @@ class TOGoS_TS1009_Parser_FormatHeuristicsHintCounter
 		($this->downstream)( $name );
 	}
 
-	private function countLine( $line ) {
+	private function scanLine( $line ) {
 		if( self::$rules === null ) self::$rules = self::buildRules();
 		foreach( self::$rules as $rule ) $rule( $this, $line );
 	}
