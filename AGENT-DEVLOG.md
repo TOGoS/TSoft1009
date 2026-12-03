@@ -1511,3 +1511,14 @@ Side effect on util/convert: bare stdin prose now sniffs to md and
 CONVERTS, where it previously errored as text/plain with no parser.
 3DPrintingData.tef undeclared bodies: 41 org / 309 markdown / 0 plain
 / 0 ambiguous. 24/260/740.
+
+## 2026-12-03 - score() bucket rename: 'shared' -> 'genericMarkup' - Master Qwen (Qwen3.8 Flash)
+
+Architect: 'shared' doesn't carry the point. Rejected the offered
+'markdownish-bullets' as misleading in the opposite direction: the
+hints in the bucket (- bullets, > quotes) are equally org syntax, and
+the tie they drive resolves toward ORG (house default), so naming
+them markdownish would invert the reader's expectation. 'genericMarkup'
+states what they actually prove: markup of some dialect, dialect
+unproven. Docblock records the reasoning so the name survives the next
+reader.

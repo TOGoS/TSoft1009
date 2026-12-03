@@ -12,11 +12,13 @@
  * language is content, never evidence -- and add one STRONG hint for
  * their owning format; everything else adds weighted hints
  * (STRONG/WEAK/TRACE). Syntax shared by both dialects (- bullets, >
- * quotes) tallies in a separate 'shared' bucket rather than inflating
- * both totals: it proves "markup of some kind", not which one.
+ * quotes) tallies in a separate 'genericMarkup' bucket rather than
+ * inflating both totals: it proves "markup of some kind", not which
+ * one -- deliberately not named "markdownish", since these hints tie
+ * toward the org house default, not toward markdown.
  * decide() then picks the summed winner, reports text/x-ambiguous-markup
  * only when a STRONG rule fired on BOTH sides and the totals are a dead
- * tie (weak shared hints, however accumulated, tie-break to the house
+ * tie (weak generic-markup hints, however accumulated, tie-break to the house
  * default text/org), and with nothing markup-specific seen: leading
  * whitespace outside list runs / box-drawing density make text/plain a
  * confident call, while featureless prose defaults to text/markdown --
@@ -47,7 +49,7 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 	/**
 	 * One pass over the lines.
 	 * @return array {stop:?string, scores:{org:float, markdown:float},
-	 *         shared:float (non-discriminating markup hints),
+	 *         genericMarkup:float (markup hints valid in every dialect),
 	 *         tells:{rule:int}, strong:{mime:true},
 	 *         firstFence: {kind,line}|null, preformatLines:int, lines:int}
 	 */
@@ -58,7 +60,7 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 				TOGoS_TS1009_Common_ContentTypes::ORG => 0.0,
 				TOGoS_TS1009_Common_ContentTypes::MARKDOWN => 0.0,
 			],
-			'shared' => 0.0, // markup-ish evidence that cannot discriminate
+			'genericMarkup' => 0.0, // e.g. '- ' bullets: proves markup, not dialect
 			'tells' => [],
 			'strong' => [], // mimes with at least one fired STRONG rule
 			'firstFence' => null,
@@ -125,12 +127,12 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		if( $report['stop'] !== null ) return $report['stop'];
 		$org = $report['scores'][TOGoS_TS1009_Common_ContentTypes::ORG];
 		$md = $report['scores'][TOGoS_TS1009_Common_ContentTypes::MARKDOWN];
-		$shared = $report['shared'] ?? 0.0;
+		$genericMarkup = $report['genericMarkup'] ?? 0.0;
 		if( $org == 0.0 && $md == 0.0 ) {
 			if( ( $report['contentLines'] ?? 0 ) == 0 ) {
 				return TOGoS_TS1009_Common_ContentTypes::PLAIN; // empty input
 			}
-			if( $shared > 0.0 ) { // list-ish but undialect'd: house default
+			if( $genericMarkup > 0.0 ) { // list-ish but undialect'd: house default
 				return $report['preformatLines'] >= 3
 					? TOGoS_TS1009_Common_ContentTypes::PLAIN
 					: TOGoS_TS1009_Common_ContentTypes::ORG;
@@ -200,7 +202,7 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		return null;
 	}
 
-	/** Per-line hint rules ([regex, type (or 'both' => shared bucket), weight]). */
+	/** Per-line hint rules ([regex, type (or 'both' => genericMarkup bucket), weight]). */
 	private static function applyRules( $line, array &$st ) {
 		$org = TOGoS_TS1009_Common_ContentTypes::ORG;
 		$md = TOGoS_TS1009_Common_ContentTypes::MARKDOWN;
@@ -231,7 +233,7 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		foreach( $rules as [ $re, $type, $w ] ) {
 			if( !preg_match( $re, $line ) ) continue;
 			if( $type === 'both' ) {
-				$st['shared'] += $w;
+				$st['genericMarkup'] += $w;
 				$tellName = self::ruleName( $re );
 				$st['tells'][$tellName] = ( $st['tells'][$tellName] ?? 0 ) + 1;
 			} else {

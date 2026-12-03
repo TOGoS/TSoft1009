@@ -82,10 +82,10 @@ class TOGoS_TS1009_Parser_FormatHeuristicsTest extends TOGoS_SimplerTest_TestCas
 			$report['scores'][TOGoS_TS1009_Common_ContentTypes::MARKDOWN]
 			> $report['scores'][TOGoS_TS1009_Common_ContentTypes::ORG] );
 		$this->assertTrue( isset( $report['tells']['md-fence'] ) );
-		$shared = TOGoS_TS1009_Parser_FormatHeuristics::score( new Nife_StringBlob( "- a\n- b\n" ) );
-		$this->assertSame( 0.0, $shared['scores'][TOGoS_TS1009_Common_ContentTypes::ORG],
+		$genericMarkup = TOGoS_TS1009_Parser_FormatHeuristics::score( new Nife_StringBlob( "- a\n- b\n" ) );
+		$this->assertSame( 0.0, $genericMarkup['scores'][TOGoS_TS1009_Common_ContentTypes::ORG],
 			'shared hints inflate no format total' );
-		$this->assertSame( 1.0, $shared['shared'] );
+		$this->assertSame( 1.0, $genericMarkup['genericMarkup'] );
 	}
 
 	public function testCorpusFilesGuessThemselves() {
