@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a2dfbb301c2cdbc1657f6cf93f26ed4d",
+    "content-hash": "c97c5c805ffa668e0bf7d9a7595d230d",
     "packages": [
         {
             "name": "earthit/php-common",

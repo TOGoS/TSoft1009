@@ -1542,3 +1542,36 @@ zero-signal branch keeps pre>0 => plain.
 3DPrintingData undeclared bodies now split 44 org / 306 markdown:
 three entries gained org via numbered-list/pipe-table/backtick
 evidence they previously showed as tell-free prose. 24/260/743.
+
+## 12-03 - Pickle-refactor follow-through: uniform rule functions, closer-as-function, table stops - Master Qwen (Qwen3.8 Flash)
+
+Architect-approved cleanups on the pickle-simplified FormatHeuristics
+(behavior-pinned: probe battery + corpus byte-identical, suite count
+unchanged 743):
+- Line rules are now all `function( $state, $line )` -- simple ones
+  built by pregRule() (pattern fires, hint counted), the one stateful
+  rule (preformat vs in-list-run immunity) a hand-written closure.
+  Gone: 21 named methods, the string-dispatch lineRuleMethods() list,
+  and the rule-name-triply-spelled problem (method/list/HINT_INFO ->
+  list+HINT_INFO). Memoized in static $rules.
+- Region state collapsed to ONE variable: $closer, a function of
+  (line) -> bool. Stops install a never-close function (architect's
+  "EOF case can just always return false"); openers install
+  regexCloser(...) closures. isRegionCloser's switch and regionParam's
+  shape-shifting meaning are gone.
+- Events unified: {type:'hint',name} covers stops AND fences (the old
+  'hint'/'fence' distinction existed only for the deleted report
+  structure).
+- decide(): stops are a STOPS const table (also dropped stop-* rows
+  from HINT_INFO, which summarize never used); summarizeHints rewritten
+  to the buckets decide actually reads (content now consumed via the
+  summary instead of poking $hints directly).
+- atx-h1 stays double-targeted per the architect's clarification
+  ("could be one or the other is fine"); simple md notes therefore
+  guess x-ambiguous-markup BY DESIGN -- I'd flagged it as a possible
+  regression of the markdown-default ruling; architect overruled.
+- Thresholds (>=2, >=3, <=1) left as literals: architect wants to see
+  the code before naming them; revisit next pass.
+
+Also: composer.lock hash refresh (stale since the Transform module's
+autoload edit -- make had been warning about it).
