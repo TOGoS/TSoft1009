@@ -69,6 +69,10 @@ class TOGoS_TS1009_Parser_FormatHeuristicsTest extends TOGoS_SimplerTest_TestCas
 			'shared markup hints + dominant preformat evidence -> plain wins the tie' );
 		$this->assertSame( 'text/org', $g( "- a\n  - b\n  - c\n  - d\n" ),
 			'bullet-shaped indents are nested items, not preformat evidence' );
+		$this->assertSame( 'text/org', $g( "1. wash\n2. dry\n3. store\n" ), 'ordered items: generic markupishness' );
+		$this->assertSame( 'text/org', $g( "run `make` first\nthen `make test`\n" ), 'inline code: generic markupishness' );
+		$this->assertSame( 'text/markdown', $g( "Grip strength data:\n\n| Part | N |\n|------|---|\n| p1 | 2 |\n" ),
+			'alignment separator row tips the shared table evidence to markdown' );
 		$this->assertSame( 'text/org', $g( "Finding:\n- main point\n  wrapped continuation text\n  more wrapped\n  and more\n" ),
 			'indented continuations belong to the list, not to preformat' );
 	}

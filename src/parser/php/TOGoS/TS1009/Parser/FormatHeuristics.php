@@ -11,11 +11,12 @@
  * mask everything until their closer -- an embedded example in another
  * language is content, never evidence -- and add one STRONG hint for
  * their owning format; everything else adds weighted hints
- * (STRONG/WEAK/TRACE). Syntax shared by both dialects (- bullets, >
- * quotes) tallies in a separate 'genericMarkup' bucket rather than
- * inflating both totals: it proves "markup of some kind", not which
- * one -- deliberately not named "markdownish", since these hints tie
- * toward the org house default, not toward markdown.
+ * (STRONG/WEAK/TRACE). Genre-generic markupishness -- bullets, ordered
+ * items, table rows, inline code, quotes: valid in BOTH dialects --
+ * tallies in a separate 'genericMarkup' bucket rather than inflating
+ * both totals: Org and Markdown are both "markdownish" formats, so
+ * this proves "markup of some kind", not which one (the tie it leaves
+ * unresolved goes to the org house default).
  * decide() then picks the summed winner, reports text/x-ambiguous-markup
  * only when a STRONG rule fired on BOTH sides and the totals are a dead
  * tie (weak generic-markup hints, however accumulated, tie-break to the house
@@ -132,8 +133,9 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 			if( ( $report['contentLines'] ?? 0 ) == 0 ) {
 				return TOGoS_TS1009_Common_ContentTypes::PLAIN; // empty input
 			}
-			if( $genericMarkup > 0.0 ) { // list-ish but undialect'd: house default
-				return $report['preformatLines'] >= 3
+			if( $genericMarkup > 0.0 ) { // list-ish but undialect'd: house default,
+				// unless ruled-box evidence (2+ rule lines) says preformatted
+				return $report['preformatLines'] >= 2
 					? TOGoS_TS1009_Common_ContentTypes::PLAIN
 					: TOGoS_TS1009_Common_ContentTypes::ORG;
 			}
@@ -224,9 +226,13 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 			[ '/^\s*=+\s*$/', $md, self::WEAK ],
 			[ '/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/', $md, self::WEAK ],
 			[ '/(?<![*\s])\*\*[^\s*][^*]*\*\*(?!\*)/', $md, self::WEAK ],
-			[ '/^\s{0,3}>\s/', 'both', self::WEAK ],               // quotes: both formats use them
-			// ambiguous by nature: half point each (architect's scoring)
-			[ '/^\s*[-*+]\s/', 'both', self::WEAK ],
+			[ '/^\s{0,3}>\s/', 'both', self::WEAK ],               // quotes
+			// genre-generic markupishness: true of both dialects, of
+			// neither specifically (the architect's 'markdownish' sense)
+			[ '/^\s*[-*+]\s/', 'both', self::WEAK ],               // bullets
+			[ '/^\s*\d+[.)]\s/', 'both', self::WEAK ],             // ordered items
+			[ '/^\s*\|/', 'both', self::WEAK ],                    // table rows
+			[ '/`[^`\n]+`/', 'both', self::WEAK ],                 // inline code
 			[ '/^\s{0,3}#\s/', $md, self::WEAK ],           // ATX h1 vs org comment
 			[ '/^\s{0,3}#\s/', $org, self::TRACE ],
 		];

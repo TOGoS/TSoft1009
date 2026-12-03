@@ -1522,3 +1522,23 @@ them markdownish would invert the reader's expectation. 'genericMarkup'
 states what they actually prove: markup of some dialect, dialect
 unproven. Docblock records the reasoning so the name survives the next
 reader.
+
+## 2026-12-03 - genericMarkup bucket broadened: all genre-generic markupishness - Master Qwen (Qwen3.8 Flash)
+
+Architect's framing: Org and Markdown are both "markdownish" formats;
+the bucket (their 'shared' rename concern, answered as genericMarkup)
+is for ALL of it, not just list items. Tenants now: bullets, ordered
+items (1./1)), table rows, inline-code backticks, quotes -- evidence
+true of both dialects and of neither specifically. Dialect-discriminating
+forms (link syntaxes, fences, drawers, multi-star headlines, |---+---|
+vs :---: separators) stay out.
+
+One threshold follow-on: a boxed table (`+---+`/`| a |`) is generic
+(pipe rows) AND preformat (rule runs); with only the >=3 rule it
+almost read as org. Generic-branch preformat dominance lowered to >=2
+ruled lines (a box needs at least a top and bottom rule anyway);
+zero-signal branch keeps pre>0 => plain.
+
+3DPrintingData undeclared bodies now split 44 org / 306 markdown:
+three entries gained org via numbered-list/pipe-table/backtick
+evidence they previously showed as tell-free prose. 24/260/743.
