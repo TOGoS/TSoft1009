@@ -44,8 +44,8 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		'md-setext'            => [ [ 'md' ], false ],
 		'md-table-separator'   => [ [ 'md' ], false ],
 		'md-bold'              => [ [ 'md' ], false ],
+		'md-quote'             => [ [ 'md' ], false ], // org quotes via #+begin_quote; bare '>' reads as md blockquote
 		'atx-h1'               => [ [ 'org', 'md' ], false ], // org comment or md heading
-		'quote'                => [ [ 'generic' ], false ],
 		'bullet'               => [ [ 'generic' ], false ],
 		'ordered-item'         => [ [ 'generic' ], false ],
 		'table-row'            => [ [ 'generic' ], false ],
@@ -336,9 +336,9 @@ class TOGoS_TS1009_Parser_FormatHeuristicsHintScanner
 			self::pregRule( 'md-setext', '/^\s*=+\s*$/' ),
 			self::pregRule( 'md-table-separator', '/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/' ),
 			self::pregRule( 'md-bold', '/(?<![*\s])\*\*[^\s*][^*]*\*\*(?!\*)/' ),
+			self::pregRule( 'md-quote', '/^\s{0,3}>\s/' ), // bare > blockquotes lean md
 			// could be either dialect
 			self::pregRule( 'atx-h1', '/^\s{0,3}#\s/' ),
-			self::pregRule( 'quote', '/^\s{0,3}>\s/' ),
 			self::pregRule( 'bullet', '/^\s*[-*+]\s/' ),
 			self::pregRule( 'ordered-item', '/^\s*\d+[.)]\s/' ),
 			self::pregRule( 'table-row', '/^\s*\|/' ),

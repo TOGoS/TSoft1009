@@ -1606,3 +1606,22 @@ Architect: the class never counted after the sink-chain refactor --
 counting is the leaf closure's job; the stage scans lines/events and
 emits hint names. Renamed class + $scanner var + countLine->scanLine,
 docblock wording to match. Pure rename: 743 unchanged.
+
+## 12-03 - Bare '>' quotes weight toward Markdown, not generic - Master Qwen (Qwen3.8 Flash)
+
+Architect: treating `> ` as Org-or-Markdown-generic felt wrong;
+while org DOES render `> ` (in email-reply tradition), (a) our
+OrgParser has no bare-`>` blockquote construct (it's plain paragraph
+text to us), and (b) the architect never uses it. The hint moves
+from the generic bucket to md-targeted weak, renamed md-quote and
+grouped with the markdown rules.
+
+Consequences verified against corpus: quote-dense 3DPrintingLog.org
+stays text/org (its #+ / [[ / ** evidence outnumbers the quotes);
+quote-only files now guess text/markdown instead of tying into the
+org house default; a single '#+TITLE' still beats two quote lines
+(ties in decide() go org, and org-specific strong hints outrank
+weak md accumulation here in practice). The TEF-entry case p2160
+(quoted email in a part note) now guesses markdown for that body --
+accepted, since undeclared content is rare in the one file that
+declares nearly all of it.
