@@ -14,6 +14,10 @@ class TOGoS_TS1009_Common_ContentTypes
 	public const XML = 'application/xml';
 	public const JSON = 'application/json';
 	public const PLAIN = 'text/plain';
+	// Featureless text, and ties at any evidence tier, resolve here: both
+	// Org and Markdown are "markdownish" formats and the architect's house
+	// default errs Org (renders identically to markdown for plain prose).
+	public const DEFAULT_MARKDOWNISH = self::ORG;
 	// Markdownish text of ambiguous exact format (could be Org, Markdown, ...)
 	public const AMBIGUOUS = 'text/x-ambiguous-markup';
 
