@@ -44,7 +44,11 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		'md-setext'            => [ [ 'md' ], false ],
 		'md-table-separator'   => [ [ 'md' ], false ],
 		'md-bold'              => [ [ 'md' ], false ],
-		'md-quote'             => [ [ 'md' ], false ], // org quotes via #+begin_quote; bare '>' reads as md blockquote
+		// Org line blocks (`>` lines) exist upstream, but this house
+		// neither writes them nor renders them (no line-block support in
+		// either parser), so bare '>' counts as md blockquote evidence
+		// instead of dialect-generic (architect ruling).
+		'md-quote'             => [ [ 'md' ], false ],
 		'atx-h1'               => [ [ 'org', 'md' ], false ], // org comment or md heading
 		'bullet'               => [ [ 'generic' ], false ],
 		'ordered-item'         => [ [ 'generic' ], false ],
