@@ -65,8 +65,9 @@ class TOGoS_TS1009_Parser_FormatHeuristicsTest extends TOGoS_SimplerTest_TestCas
 		$this->assertSame( 'text/markdown', $g( "[1, 2, 3]\n" ), 'bare-number arrays: json tell needs brace/quote/empty line' );
 		$this->assertSame( 'text/org', $g( "[2026-01-16T14]: Finding: These work alright.\nMore prose here.\n" ),
 			'diary timestamp: org tell, not a markdown refdef or json array' );
-		$this->assertSame( 'text/org', $g( "> quoted line\n> another\nplain tail\n" ),
-			'quotes alone: shared weak hints tie to house default' );
+		$this->assertSame( 'text/markdown', $g( "> quoted line\n> another\nplain tail\n" ),
+			'quotes: md evidence -- Org line blocks exist upstream but are '
+			. 'unused here and unrendered by our parsers' );
 		$this->assertSame( 'text/plain', $g( "  indented line\n  two\n  three\n- item\n  four\n" ),
 			'shared markup hints + dominant preformat evidence -> plain wins the tie' );
 		$this->assertSame( 'text/org', $g( "- a\n  - b\n  - c\n  - d\n" ),

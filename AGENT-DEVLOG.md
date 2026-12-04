@@ -1606,3 +1606,34 @@ Architect: the class never counted after the sink-chain refactor --
 counting is the leaf closure's job; the stage scans lines/events and
 emits hint names. Renamed class + $scanner var + countLine->scanLine,
 docblock wording to match. Pure rename: 743 unchanged.
+
+## 12-03 - Bare '>' quotes weight toward Markdown, not generic - Master Qwen (Qwen3.8 Flash)
+
+Provenance: TSoft1010's adoption probe hit `> quoted` text deciding
+as org (the undialect'd generic tiebreak), which its parser then
+rendered badly. Architect ruling: Org line blocks (`>` lines) exist
+UPSTREAM -- the hint was defensibly shared -- but this house neither
+writes them nor renders them (no line-block support in either
+parser), so `>` counts as md blockquote evidence (weak) instead.
+The hint renamed md-quote and grouped with the markdown rules.
+Bullets/ordered-items/table-rows/inline-code stay generic: the
+org-wins-undialect'd default was explicitly confirmed intentional.
+
+Consequences verified against corpus: quote-dense 3DPrintingLog.org
+stays text/org (its #+ / [[ / ** evidence outnumbers the quotes);
+quote-only files now guess text/markdown; a single '#+TITLE' still
+beats two quote lines; the TEF-entry case p2160 (quoted email in a
+part note) now guesses markdown for that body -- accepted, since
+undeclared content is rare in the one file that declares nearly all
+of it.
+
+Known gap, deliberately NOT fixed here: no BLOCKQUOTE node type, so
+MarkdownParser+HTMLEmitter render `>` lines as plain paragraph text.
+Classification says "markdown"; rendering just doesn't exploit it
+yet. If someone wants real blockquote rendering, the three-hop
+addition is NodeTypes + a MarkdownParser block rule + the emitter
+case -- but do NOT preemptively add line-block support to OrgParser;
+the ruling is that shape is off-dialect for this house.
+
+(Reconciles f69f964 here with master's 04bd634: same change, their
+prose/gap-notes plus this branch's naming and corpus verification.)
