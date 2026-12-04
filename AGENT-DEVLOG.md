@@ -1377,3 +1377,232 @@ My own new test tripped the taint refusal on its reparse step (parse
 returns tainted; format demands untainted) -- the forcing function
 bit the author within minutes of landing, which is honestly the
 strongest usability review the taint handshake could ask for.
+
+## 2026-12-03 - Content-type guessing: deliberately naive line scan - Master Qwen (Qwen3.8 Flash)
+
+Long design churn (composable FormatScoringFunctions, parallel push-
+sinks wrapping the real parsers, shared region-ownership scans) ended
+with the architect's ruling: "a 'good' design for this is so non-
+obvious, better to do something straightforward that directly reflects
+my naive line-by-line algorithm, even if the framework isn't super
+duper general." Implemented that; redesign later if a better idea
+proves itself.
+
+Shape: Common_ContentTypes = pure-string home for the canonical MIME
+constants (text/org chosen by the architect over text/x-org; normalize
+maps x-org/org-mode/text/tef/etc. onto them, strips ;params) +
+fromExtension. Parser_FormatHeuristics = guessType($blobOrString,
+$declared=null), declared-wins, else one LineSplitter pass:
+ - first non-blank line: <!doctype html|tag|<?xml|{/[-digit  => stop
+   html/xml/json (only tells for those formats for now -- their parsers
+   are absent/shallow; the architect scoped them to easy noticing)
+ - '='-letter at column zero => stop TEF (setext '====' safe: needs a
+   letter)
+ - fence openers (```/~~~, #+begin_, :DRAWER:) count STRONG for their
+   owner and MASK the body to the closer: embedded examples in another
+   language are content, never evidence; unclosed masks to EOF (the
+   naive cost, documented)
+ - shared syntax (- bullets, single-* headline-vs-bullet, bare # h1-
+   vs-comment) splits the half-points per the architect's spec
+ - decide: tie or near-tie among >=WEAK scores => x-ambiguous-markup;
+   zero signals => text/plain, with preformat hints (indent/box-drawing
+   lines) breaking weak-signal ties toward plain
+score() returns the raw report (scores, tells, FIRST fence kind+line,
+preformatLines) and decide() is pure over it -- exposed as the two
+reusable pieces the architect asked for, since the composite framework
+got cut.
+
+util/convert: unresolved bare-argument extension now sniffs (stderr
+note naming the guess); text/plain and unknown stops fail with a
+telling message instead of the old "cannot guess" dead end. Verified:
+16 real corpus files (all S0036 vocab/*.tef, 9 random ProjectNotes
+.org incl. the 1.2MB log, both .md docs) all guess correctly; FileBlob
+re-reads fine after the sniff pass.
+
+Tests: stops per format, fence-masking both directions + unclosed,
+tie/ambiguity, declared-passthrough normalization, score() evidence
+shape, corpus trio (README/kitchen-sink/vocab .tef).
+
+## 2026-12-03 - Weak ties pick a side; diary timestamps exposed three rule bugs - Master Qwen (Qwen3.8 Flash)
+
+Architect: undeclared TEF entry content (3DPrintingData.tef) must not
+come back ambiguous from weak signals -- "we should pick one". House
+default = text/org (the file's own tef:content-type declarations, and
+the convention that undeclared entry bodies feed the org parser).
+decide() now reserves text/x-ambiguous-markup for ties where a STRONG
+RULE FIRED ON BOTH SIDES (tracked via score-report 'strong' flags,
+per-rule not per-total: seven shared bullets are still weak), weak
+ties -> ORG.
+
+Running the whole file's undeclared entries through the guesser then
+surfaced three real false positives (probe the data!):
+- p2339's "[2026-01-16T14]:" line stopped as application/json: the [
+  tell accepted bare digits. Json tell now needs ", {, or a bare [
+  line; "[1,2,3]" documents as guessing plain (accepted limitation --
+  architect scoped json to braces).
+- p1297's diary "[2026-11-30]: note" matched the md REFDEF pattern
+  (STRONG!) -- refdef now refuses [2026- starts, and bracketed ISO
+  dates got their own org STRONG rule (diary format is this corpus's
+  bread and butter).
+- p2160's "> " email-quote lines scored markdown-only; org notes
+  quote the same way -- blockquotes became a both-side WEAK rule.
+Also fixed tells naming: both-side rules share their regex-derived
+name instead of everything claiming 'shared-bullet'.
+
+Net: 350+ entry bodies in 3DPrintingData.tef, zero ambiguous; ~40 org
+(the ones with real structure), rest plain prose. Full file + suite
+corpus tests agree. 24/260/734.
+
+## 2026-12-03 - Shared hints get their own bucket (pure-discrimination totals) - Master Qwen (Qwen3.8 Flash)
+
+Architect: count individual features instead of +1 to both sides for
+`- ` bullets -- decide() should work from more precise information.
+score() now tallies both-dialect rules in a separate 'shared' field;
+the org/md sums contain ONLY format-discriminating evidence, and
+"markup of some kind, which one unsaid" is an explicit state rather
+than an artifact of equal sums.
+
+decide(): shared-only -> house default org; shared-only + >=3
+preformat lines -> text/plain (the earlier preformat ruling, "no
+org/md-specific signal => leading whitespace is a strong plain
+signal", now properly outranks undiscriminating hints; five
+list-heavy 3DPrintingData.tef entries flip org->plain exactly this
+way -- documented intent, not drift). Near-tie band narrowed to a
+TRACE-wide dead tie so the deliberate # h1 asymmetry (md weak, org
+trace) always resolves; tells name both-side rules by their regex.
+
+24/260/737; lint 52; 36 org / 314 plain / 0 ambiguous on the file;
+corpus spot battery green.
+
+## 2026-12-03 - List continuation is not preformat evidence - Master Qwen (Qwen3.8 Flash)
+
+Architect: "indentation matching a bullet should not count as 'looks
+preformatted'." First cut excluded only bullet-SHAPED indents (nested
+`  - x` items) -- but the five flipped 3DPrintingData entries then
+inspected closer: their indented lines are wrapped CONTINUATION text
+under bullets, which match no bullet pattern themselves. Ruling
+generalized: the scan tracks an in-list run (content line is a bullet,
+or an indented line whose predecessor was in the run); indented lines
+in a run are structure, not preformat counts. Blank lines do not
+break the run (loose lists). Box-drawing counts stay unconditional.
+
+Net effect: the five entries return to text/org (41 org / 309 plain /
+0 ambiguous on the file), and the PLAIN-vs-shared test moved its
+indents ABOVE the bullet to still exercise >=3 real preformat lines.
+Two new tests: nested bullets and wrapped continuations. This is the
+second time inspecting the corpus flips taught more than the rule did
+(first: diary timestamps, three bugs at once).
+
+## 2026-12-03 - Featureless prose defaults to text/markdown, not text/plain - Master Qwen (Qwen3.8 Flash)
+
+Architect: 310 plain was too many; text with no markup tells AND no
+preformatting evidence should default to text/markdown (the general
+format renders prose correctly anyway). text/plain now means
+specifically "positively preformatted": >=1 indented-outside-a-list
+line or box-drawing run (empty/whitespace-only input still plain --
+nothing to render either way, and guessing markdown for it would be
+noise). score() grows contentLines to tell those apart.
+
+The shared-hints-weak-tie -> org ruling is untouched: bullets/quotes
+ARE structure ("markup of some kind, which one unsaid"), which is a
+different epistemic state from no signal at all.
+
+Side effect on util/convert: bare stdin prose now sniffs to md and
+CONVERTS, where it previously errored as text/plain with no parser.
+3DPrintingData.tef undeclared bodies: 41 org / 309 markdown / 0 plain
+/ 0 ambiguous. 24/260/740.
+
+## 2026-12-03 - score() bucket rename: 'shared' -> 'genericMarkup' - Master Qwen (Qwen3.8 Flash)
+
+Architect: 'shared' doesn't carry the point. Rejected the offered
+'markdownish-bullets' as misleading in the opposite direction: the
+hints in the bucket (- bullets, > quotes) are equally org syntax, and
+the tie they drive resolves toward ORG (house default), so naming
+them markdownish would invert the reader's expectation. 'genericMarkup'
+states what they actually prove: markup of some dialect, dialect
+unproven. Docblock records the reasoning so the name survives the next
+reader.
+
+## 2026-12-03 - genericMarkup bucket broadened: all genre-generic markupishness - Master Qwen (Qwen3.8 Flash)
+
+Architect's framing: Org and Markdown are both "markdownish" formats;
+the bucket (their 'shared' rename concern, answered as genericMarkup)
+is for ALL of it, not just list items. Tenants now: bullets, ordered
+items (1./1)), table rows, inline-code backticks, quotes -- evidence
+true of both dialects and of neither specifically. Dialect-discriminating
+forms (link syntaxes, fences, drawers, multi-star headlines, |---+---|
+vs :---: separators) stay out.
+
+One threshold follow-on: a boxed table (`+---+`/`| a |`) is generic
+(pipe rows) AND preformat (rule runs); with only the >=3 rule it
+almost read as org. Generic-branch preformat dominance lowered to >=2
+ruled lines (a box needs at least a top and bottom rule anyway);
+zero-signal branch keeps pre>0 => plain.
+
+3DPrintingData undeclared bodies now split 44 org / 306 markdown:
+three entries gained org via numbered-list/pipe-table/backtick
+evidence they previously showed as tell-free prose. 24/260/743.
+
+## 12-03 - Pickle-refactor follow-through: uniform rule functions, closer-as-function, table stops - Master Qwen (Qwen3.8 Flash)
+
+Architect-approved cleanups on the pickle-simplified FormatHeuristics
+(behavior-pinned: probe battery + corpus byte-identical, suite count
+unchanged 743):
+- Line rules are now all `function( $state, $line )` -- simple ones
+  built by pregRule() (pattern fires, hint counted), the one stateful
+  rule (preformat vs in-list-run immunity) a hand-written closure.
+  Gone: 21 named methods, the string-dispatch lineRuleMethods() list,
+  and the rule-name-triply-spelled problem (method/list/HINT_INFO ->
+  list+HINT_INFO). Memoized in static $rules.
+- Region state collapsed to ONE variable: $closer, a function of
+  (line) -> bool. Stops install a never-close function (architect's
+  "EOF case can just always return false"); openers install
+  regexCloser(...) closures. isRegionCloser's switch and regionParam's
+  shape-shifting meaning are gone.
+- Events unified: {type:'hint',name} covers stops AND fences (the old
+  'hint'/'fence' distinction existed only for the deleted report
+  structure).
+- decide(): stops are a STOPS const table (also dropped stop-* rows
+  from HINT_INFO, which summarize never used); summarizeHints rewritten
+  to the buckets decide actually reads (content now consumed via the
+  summary instead of poking $hints directly).
+- atx-h1 stays double-targeted per the architect's clarification
+  ("could be one or the other is fine"); simple md notes therefore
+  guess x-ambiguous-markup BY DESIGN -- I'd flagged it as a possible
+  regression of the markdown-default ruling; architect overruled.
+- Thresholds (>=2, >=3, <=1) left as literals: architect wants to see
+  the code before naming them; revisit next pass.
+
+Also: composer.lock hash refresh (stale since the Transform module's
+autoload edit -- make had been warning about it).
+
+## 12-03 - HintCounter joins the sink chain (emitHint == emit) - Master Qwen (Qwen3.8 Flash)
+
+Architect spotted addHint ~= emit: the counter had a pull-shaped
+escape hatch (public $hints read at the end) parked mid-pipeline. It
+now obeys the same convention as every other stage here:
+__construct(callable $downstream) + __invoke($payload) --
+splitter -> regionParser(events) -> counter(hint names) -> counting
+closure. The leaf is a plain closure (writeTo-closure idiom already
+used repo-wide), so HintCounter loses public $hints and addHint;
+emitHint is private (rule closures share class scope).
+consumeToken/consumeEvent renamed to __invoke.
+
+Self-check on "overly cute": the test applied was whether it removes
+an awkward thing (it does: the public-state exception, the second
+emit-verb) versus adding ceremony (none: no shared interface -- each
+edge keeps its own payload type, the uniformity is structural). The
+concrete payoff: each stage is drivable alone (feed the counter a
+fake event list in a future test; swap the counter's downstream for
+an event logger when the first-fence-positions UI need shows up --
+that bridge, crossed by construction rather than by design).
+
+Behavior-pinned again: suite 743 unchanged; probe battery and corpus
+files byte-identical.
+
+## 12-03 - HintCounter -> HintScanner (it emits, the leaf counts) - Master Qwen (Qwen3.8 Flash)
+
+Architect: the class never counted after the sink-chain refactor --
+counting is the leaf closure's job; the stage scans lines/events and
+emits hint names. Renamed class + $scanner var + countLine->scanLine,
+docblock wording to match. Pure rename: 743 unchanged.
