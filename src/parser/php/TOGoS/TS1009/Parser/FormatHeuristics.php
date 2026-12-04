@@ -25,7 +25,7 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 {
 	/** Hint classification for decide(): name => [targets[], isStrong]. */
 	private const HINT_INFO = [
-		'content-line'         => [ [ 'content' ], false ],
+		'content-line'         => [ [ 'contentLines' ], false ],
 		'org-directive'        => [ [ 'org' ], true ],
 		'org-headline'         => [ [ 'org' ], true ],
 		'org-todo'             => [ [ 'org' ], true ],
@@ -50,11 +50,11 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 		// instead of dialect-generic (architect ruling).
 		'md-quote'             => [ [ 'md' ], false ],
 		'atx-h1'               => [ [ 'org', 'md' ], false ], // org comment or md heading
-		'bullet'               => [ [ 'generic' ], false ],
-		'ordered-item'         => [ [ 'generic' ], false ],
-		'table-row'            => [ [ 'generic' ], false ],
-		'inline-code'          => [ [ 'generic' ], false ],
-		'preformat-line'       => [ [ 'preformat' ], false ],
+		'bullet'               => [ [ 'markdownishGeneric' ], false ],
+		'ordered-item'         => [ [ 'markdownishGeneric' ], false ],
+		'table-row'            => [ [ 'markdownishGeneric' ], false ],
+		'inline-code'          => [ [ 'markdownishGeneric' ], false ],
+		'preformat-line'       => [ [ 'preformattedLook' ], false ],
 	];
 
 	/** Obvious-shape hints decide outright, short-circuiting the sums. */
@@ -99,6 +99,23 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 
 	/**
 	 * Policy over a hint-count map (score()'s output).
+	 *
+	 * The full intended ladder, including checks this library cannot
+	 * yet answer (strict-format parsing, UTF-8 validation) -- when those
+	 * land, they slot in BEFORE the tiers below, e.g.:
+	 *
+	 *     entire_document_is_valid_json ? "application/json" :
+	 *     entire_document_is_valid_xml ? "application/xml" :
+	 *     ...other full-parse checks we choose to implement... :
+	 *     !is_utf8 ? "application/octet-stream" : // unrecognized_non_text
+	 *     (the tier ladder below)
+	 *
+	 * (a valid JSON doc would arrive here already parsed, and the parse
+	 * result could ride along in the hints object -- the count map is
+	 * deliberately open-ended.) The syntactic stop tells below are a
+	 * conservative approximation of the full checks: they only fire on
+	 * shapes other formats are unlikely to start with.
+	 *
 	 * @param array<string,int> $hints
 	 * @return string canonical MIME type
 	 */
@@ -107,54 +124,48 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 			if( ( $hints[$hint] ?? 0 ) > 0 ) return $type;
 		}
 		$c = self::summarizeHints( $hints );
-		if( $c['content'] == 0 ) return TOGoS_TS1009_Common_ContentTypes::PLAIN; // empty input
+		if( $c['contentLines'] == 0 ) return TOGoS_TS1009_Common_ContentTypes::PLAIN; // empty input
 
-		if( $c['org'] == 0 && $c['md'] == 0 ) {
-			if( $c['generic'] > 0 ) { // markupish but undialect'd: org wins
-				// unless ruled boxes (2+ rule lines) say preformatted
-				return $c['preformat'] >= 2
-					? TOGoS_TS1009_Common_ContentTypes::PLAIN
-					: TOGoS_TS1009_Common_ContentTypes::ORG;
-			}
-			// featureless: preformatting hints mean plain; plain prose
-			// defaults to markdown (renders correctly either way)
-			return $c['preformat'] > 0
-				? TOGoS_TS1009_Common_ContentTypes::PLAIN
-				: TOGoS_TS1009_Common_ContentTypes::MARKDOWN;
+		// Tier 1: ANY strong markdownish evidence outranks everything else,
+		// including a preformatted look (a strong hint means dialect
+		// structure worth reflowing; stronger counts win, and ties --
+		// including strong multi-target hints -- resolve to the default).
+		if( $c['markdownishStrong'] > 0 ) {
+			if( $c['mdStrong'] > $c['orgStrong'] ) return TOGoS_TS1009_Common_ContentTypes::MARKDOWN;
+			if( $c['orgStrong'] > $c['mdStrong'] ) return TOGoS_TS1009_Common_ContentTypes::ORG;
+			return TOGoS_TS1009_Common_ContentTypes::DEFAULT_MARKDOWNISH;
 		}
 
-		if( $c['preformat'] >= 3 && max( $c['org'], $c['md'] ) <= 1 ) {
-			return TOGoS_TS1009_Common_ContentTypes::PLAIN;
-		}
-		if( $c['org'] == $c['md'] ) {
-			if( $c['orgStrong'] > 0 && $c['mdStrong'] > 0 ) {
-				return TOGoS_TS1009_Common_ContentTypes::AMBIGUOUS;
-			}
-			if( $c['ambiguous'] > 0 ) { // multi-target hints (atx-h1) tie by construction
-				return TOGoS_TS1009_Common_ContentTypes::AMBIGUOUS;
-			}
-			return TOGoS_TS1009_Common_ContentTypes::ORG;
-		}
-		return $c['org'] > $c['md']
-			? TOGoS_TS1009_Common_ContentTypes::ORG
-			: TOGoS_TS1009_Common_ContentTypes::MARKDOWN;
+		// Tier 2: only weak hints reached here; if the text LOOKS
+		// preformatted, keeping its line breaks is the whole point: plain.
+		if( $c['preformattedLook'] > 0 ) return TOGoS_TS1009_Common_ContentTypes::PLAIN;
+
+		// Tier 3: weak dialectish counts; ties go to the default.
+		// x-ambiguous-markup is no longer a verdict -- it survives only
+		// as summarizeHints() evidence.
+		if( $c['md'] > $c['org'] ) return TOGoS_TS1009_Common_ContentTypes::MARKDOWN;
+		if( $c['org'] > $c['md'] ) return TOGoS_TS1009_Common_ContentTypes::ORG;
+		return TOGoS_TS1009_Common_ContentTypes::DEFAULT_MARKDOWNISH;
 	}
 
 	/**
 	 * Group raw hint counts into the buckets decide() reasons over.
-	 * Multi-target hints (atx-h1) sum into each target AND the
-	 * ambiguous bucket, so a lone one forces a tie.
+	 * Multi-target hints (atx-h1) sum into each dialect target AND the
+	 * dialectAmbiguous bucket, so a lone one forces a tier-3 tie and
+	 * lands on the default. guessType never returns x-ambiguous-markup;
+	 * these buckets are evidence for consumers, not verdicts.
 	 * @return array<string,int>
 	 */
 	public static function summarizeHints( array $hints ) {
 		$out = [
-			'org' => 0, 'md' => 0, 'generic' => 0, 'preformat' => 0, 'content' => 0,
-			'orgStrong' => 0, 'mdStrong' => 0, 'ambiguous' => 0,
+			'org' => 0, 'md' => 0, 'markdownishGeneric' => 0, 'preformattedLook' => 0, 'contentLines' => 0,
+			'markdownishStrong' => 0, 'orgStrong' => 0, 'mdStrong' => 0, 'dialectAmbiguous' => 0,
 		];
 		foreach( $hints as $name => $count ) {
 			if( !isset( self::HINT_INFO[$name] ) ) continue;
 			[ $targets, $strong ] = self::HINT_INFO[$name];
-			if( count( $targets ) > 1 ) $out['ambiguous'] += $count;
+			if( $strong ) $out['markdownishStrong'] += $count; // any-dialect, gates tier 1
+			if( count( $targets ) > 1 ) $out['dialectAmbiguous'] += $count;
 			foreach( $targets as $target ) {
 				$out[$target] += $count;
 				if( $strong ) {
@@ -348,14 +359,17 @@ class TOGoS_TS1009_Parser_FormatHeuristicsHintScanner
 			self::pregRule( 'table-row', '/^\s*\|/' ),
 			self::pregRule( 'inline-code', '/`[^`\n]+`/' ),
 			// the one stateful rule: indented lines outside a list run,
-			// and dense ruled-box characters, mean preformatting
+			// and dense ruled-box characters, mean preformatting --
+			// EXCEPT on pipe-started lines, which read as tables (either
+			// dialect's markup), not ASCII art (ruling 12-04)
 			static function ( $state, $line ) {
 				$indented = preg_match( '/^([ \t]{2,}|\t)\S/', $line );
 				$listish = preg_match( '/^\s*[-*+]\s/', $line )
 					|| ( $state->inListRun && preg_match( '/^[ \t]+\S/', $line ) );
 				if( $indented && !$listish ) $state->emitHint( 'preformat-line' );
 				$state->inListRun = (bool)$listish;
-				if( preg_match( '/[+|\/\\\\_=~-]{6,}/', trim( $line ) ) ) $state->emitHint( 'preformat-line' );
+				if( !preg_match( '/^\s*\|/', $line )
+					&& preg_match( '/[+|\/\\\\_=~-]{6,}/', trim( $line ) ) ) $state->emitHint( 'preformat-line' );
 			},
 		];
 	}
