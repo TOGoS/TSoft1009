@@ -1637,3 +1637,25 @@ the ruling is that shape is off-dialect for this house.
 
 (Reconciles f69f964 here with master's 04bd634: same change, their
 prose/gap-notes plus this branch's naming and corpus verification.)
+
+## 12-04 - Aspirational strict-format checks, as tripwires not skips - TS1009 Qwen
+
+Architect's fuller ladder: for strict languages the CORRECT answer is
+full validity ("entire_document_is_valid_json"), and UTF-8 validity
+gates the whole text decision -- none of which this library can
+answer yet (no JSON/XML parse-in-here, no utf8 check). Since
+simpler-test has no skip marker (and silent skips rot), the desired
+behavior is documented three ways:
+- decide()'s docblock carries the commented-out ladder lines, waiting
+  to be uncommented; a parsed JSON doc's structure could ride along
+  in the hints map (deliberately open-ended).
+- Spec-table rows gained a third element: the reason it's aspirational.
+  Those rows assertNotSame(future_answer, today) -- they pass now and
+  FAIL LOUDLY the day someone implements the check, at which point
+  flipping to assertSame is the documented chore. Tripwire > TODO.
+- Three rows: '[1, 2, 3]' (future application/json once validated --
+  today the bracket tell deliberately only reads [{, [", [digit),
+  '<greeting>...</greeting>' (future application/xml -- today the tag
+  tell guesses html, since html/xml share syntax the stops can't
+  split), and a binary blob (future application/octet-stream behind
+  the utf8 gate).

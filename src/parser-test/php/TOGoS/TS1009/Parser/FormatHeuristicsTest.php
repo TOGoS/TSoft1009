@@ -91,7 +91,10 @@ class TOGoS_TS1009_Parser_FormatHeuristicsTest extends TOGoS_SimplerTest_TestCas
 		// symmetric with the weak tier, so neither dialect wins a tie by
 		// ordering accident. guessType never returns x-ambiguous-markup;
 		// AMBIGUOUS survives only as summarizeHints evidence.
-		// (not_valid_utf8 branch ignored for now, per the architect.)
+		// Strict-format checks (valid JSON/XML, UTF-8) are documented as
+		// aspirational rows below: rows with a third element assert the
+		// FUTURE answer is not yet given, so they pass today and fail
+		// loudly (flip to assertSame) the day the check gets implemented.
 		$g = function ( $text ) {
 			return TOGoS_TS1009_Parser_FormatHeuristics::guessType( $text );
 		};
@@ -121,9 +124,21 @@ class TOGoS_TS1009_Parser_FormatHeuristicsTest extends TOGoS_SimplerTest_TestCas
 			// the default itself, and empty
 			[ "just prose\nlines\n", 'text/org' ],
 			[ "", 'text/plain' ],
+			// aspirational: full-parse checks the library cannot answer
+			// yet (see the commented ladder on decide())
+			[ "[1, 2, 3]\n", 'application/json', 'valid-JSON parse check not implemented; today the bracket tell only reads [{, [", [digit' ],
+			[ "<greeting><hi/></greeting>\n", 'application/xml', 'valid-XML parse check not implemented; today the tag tell guesses html' ],
+			[ "\xff\xfe binary \x00 junk\n", 'application/octet-stream', 'UTF-8 validation not implemented; today binary reaches the text ladder' ],
 		];
-		foreach( $cases as $i => [ $text, $want ] ) {
-			$this->assertSame( $want, $g( $text ), "case $i: " . strtok( $text, "\n" ) );
+		foreach( $cases as $i => $case ) {
+			$got = $g( $case[0] );
+			$label = "case $i: ".strtok( $case[0], "\n" );
+			if( isset( $case[2] ) ) {
+				$this->assertNotSame( $case[1], $got,
+					$label.' (aspirational: '.$case[2].' -- implemented? flip to assertSame)' );
+				continue;
+			}
+			$this->assertSame( $case[1], $got, $label );
 		}
 	}
 

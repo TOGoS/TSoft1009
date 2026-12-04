@@ -99,6 +99,23 @@ class TOGoS_TS1009_Parser_FormatHeuristics
 
 	/**
 	 * Policy over a hint-count map (score()'s output).
+	 *
+	 * The full intended ladder, including checks this library cannot
+	 * yet answer (strict-format parsing, UTF-8 validation) -- when those
+	 * land, they slot in BEFORE the tiers below, e.g.:
+	 *
+	 *     entire_document_is_valid_json ? "application/json" :
+	 *     entire_document_is_valid_xml ? "application/xml" :
+	 *     ...other full-parse checks we choose to implement... :
+	 *     !is_utf8 ? "application/octet-stream" : // unrecognized_non_text
+	 *     (the tier ladder below)
+	 *
+	 * (a valid JSON doc would arrive here already parsed, and the parse
+	 * result could ride along in the hints object -- the count map is
+	 * deliberately open-ended.) The syntactic stop tells below are a
+	 * conservative approximation of the full checks: they only fire on
+	 * shapes other formats are unlikely to start with.
+	 *
 	 * @param array<string,int> $hints
 	 * @return string canonical MIME type
 	 */
