@@ -62,8 +62,6 @@ class TOGoS_TS1009_Parser_FormatHeuristicsTest extends TOGoS_SimplerTest_TestCas
 		$this->assertSame( 'text/plain', $g( "" ), 'empty input stays plain' );
 		$this->assertSame( 'text/plain', $g( "  \n\t\n\n" ), 'whitespace-only stays plain' );
 		$this->assertSame( 'text/plain', $g( "+---+---+\n| a | b |\n+---+---+\n" ), 'box drawing preformat' );
-		$this->assertSame( 'text/org', $g( "[1, 2, 3]\n" ),
-			'bare-number arrays: no json tell (needs brace/quote/empty line), take the default' );
 		$this->assertSame( 'text/org', $g( "[2026-01-16T14]: Finding: These work alright.\nMore prose here.\n" ),
 			'diary timestamp: org tell, not a markdown refdef or json array' );
 		$this->assertSame( 'text/markdown', $g( "> quoted line\n> another\nplain tail\n" ),
@@ -127,7 +125,7 @@ class TOGoS_TS1009_Parser_FormatHeuristicsTest extends TOGoS_SimplerTest_TestCas
 			// aspirational: full-parse checks the library cannot answer
 			// yet (see the commented ladder on decide())
 			[ "[1, 2, 3]\n", 'application/json', 'valid-JSON parse check not implemented; today the bracket tell only reads [{, [", [digit' ],
-			[ "<greeting><hi/></greeting>\n", 'application/xml', 'valid-XML parse check not implemented; today the tag tell guesses html' ],
+			[ "<greeting><hi/></greeting>\n", 'application/xml', 'valid-XML parse check not implemented; today the tag tell guesses html (if the parse check stays unimplemented, consider a default_ambiguous_html_or_xml_type, mirroring the org/markdown default)' ],
 			[ "\xff\xfe binary \x00 junk\n", 'application/octet-stream', 'UTF-8 validation not implemented; today binary reaches the text ladder' ],
 		];
 		foreach( $cases as $i => $case ) {

@@ -1659,3 +1659,16 @@ behavior is documented three ways:
   tell guesses html, since html/xml share syntax the stops can't
   split), and a binary blob (future application/octet-stream behind
   the utf8 gate).
+
+## 12-04 - Dropped the don't-care [1,2,3] pin; noted html/xml default idea - TS1009 Qwen
+
+Architect: pinning "[1, 2, 3]" -> org was noise -- that input's current
+answer is don't-care territory, already covered (and guarded) by the
+aspirational JSON tripwire. Deleted. Tripwires for inputs whose current
+behavior IS meaningful (featureless prose, etc.) keep their current-truth
+pins; this one had none worth keeping.
+
+Also noted (not built): '<greeting>...' guessing html is fine, but if
+the XML parse check stays unbuilt, the symmetric answer may be a
+default_ambiguous_html_or_xml_type -- mirroring how org/markdown share
+a default_markdownish. Recorded in the tripwire row's reason.
